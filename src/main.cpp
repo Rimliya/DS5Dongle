@@ -30,6 +30,9 @@
 #include "player_lights.h"
 #include "cmd.h"
 #include "status_gpio.h"
+#ifdef DS5_GIP_M2
+#include "gip/mode.h"
+#endif
 #include "pico/time.h"
 #if ENABLE_BATT_LED
 #include "battery_led.h"
@@ -144,7 +147,11 @@ void __not_in_flash_func(on_bt_data)(CHANNEL_TYPE channel, uint8_t *data, uint16
             } else if (!dock_latched && (now_us - dock_start_us >= 2000000)) { // 2s continuous dock delay
                 dock_latched = true;
                 printf("[BT] Dock confirmed (status1=0x%02X)\n", data[56]);
-                if (get_config().sleep_on_dock) {
+                if (get_config().sleep_on_dock
+#ifdef DS5_GIP_M2
+                    && m2::native()
+#endif
+                ) {
                     printf("[Dock] Triggering host sleep\n");
                     trigger_host_sleep();
                 }
@@ -167,6 +174,19 @@ void __not_in_flash_func(on_bt_data)(CHANNEL_TYPE channel, uint8_t *data, uint16
             player_lights = {};
             button_remap_reset();
         }
+#ifdef DS5_GIP_M2
+        // Reuse this report's timestamp. No timer, copy or conversion on
+        // ordinary native frames. The gesture observes physical buttons.
+        if (!m2::native() || m2::tracking || (data[11] & 0x30) == 0x30) {
+            m2::input(data, len, interrupt_in_data, now_us);
+            if (!m2::native()) {
+#if ENABLE_BATT_LED
+                if (bt_is_connected()) battery_led_note_report();
+#endif
+                return;
+            }
+        }
+#endif
         if (!usb_keyboard_only && !usb_reconfiguring) {
             button_shortcut_tick(interrupt_in_data);
             touchpad_mouse_tick(interrupt_in_data);
@@ -307,6 +327,9 @@ static void forward_output_report(uint8_t const *data, uint16_t len) {
 // received data on OUT endpoint ( Report ID = 0, Type = 0 )
 void tud_hid_set_report_cb(uint8_t itf, uint8_t report_id, hid_report_type_t report_type, uint8_t const *buffer,
                            uint16_t bufsize) {
+#ifdef DS5_GIP_M2
+    if (!m2::native()) return;
+#endif
 #ifdef ENABLE_WAKE_HID
     if (itf == usb_keyboard_instance()) {
         // Drop keyboard SET_REPORT (host LED state).
@@ -369,6 +392,9 @@ int main() {
 
     board_init();
     config_load();
+#ifdef DS5_GIP_M2
+    m2::init();
+#endif
 #if !ENABLE_SERIAL
     usb_keyboard_only = get_config().enable_wake;
 #endif
@@ -448,6 +474,9 @@ int main() {
 #endif
         cyw43_arch_poll();
         tud_task();
+#ifdef DS5_GIP_M2
+        if (m2::native()) {
+#endif
         wake_task();
         button_shortcut_task();
         touchpad_mouse_task();
@@ -456,6 +485,11 @@ int main() {
         debug_log_core1_stack_usage();
 #endif
         interrupt_loop();
+#ifdef DS5_GIP_M2
+        } else if (m2::pending_step()) {
+            m2::step();
+        }
+#endif
 #if ENABLE_BATT_LED
         battery_led_tick();
 #endif

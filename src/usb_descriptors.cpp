@@ -29,6 +29,9 @@
 #include "usb_descriptors.h"
 #include "usb.h"
 #include "touchpad_mouse.h"
+#ifdef DS5_GIP_M2
+#include "gip/mode.h"
+#endif
 
 #ifndef ENABLE_SERIAL
 #define ENABLE_SERIAL 0
@@ -136,6 +139,9 @@ tusb_desc_device_t desc_device =
 // Invoked when received GET DEVICE DESCRIPTOR
 // Application return pointer to descriptor
 uint8_t const *tud_descriptor_device_cb(void) {
+#ifdef DS5_GIP_M2
+    if (m2::xbox) return gip::tud_descriptor_device_cb();
+#endif
     desc_device.idProduct = ds_mode() ? 0x0CE6 : 0x0DF2;
     desc_device.iSerialNumber = get_config().enable_usb_sn ? 0x03 : 0x00;
     // USB 2.1 (so the host requests the BOS / MS OS 2.0 selective-suspend opt-in)
@@ -516,6 +522,9 @@ static_assert(sizeof(descriptor_configuration) == CONFIG_DESC_LEN_TOTAL);
 // Application return pointer to descriptor
 // Descriptor contents must exist long enough for transfer to complete
 uint8_t const *tud_descriptor_configuration_cb(uint8_t index) {
+#ifdef DS5_GIP_M2
+    if (m2::xbox) return gip::tud_descriptor_configuration_cb(index);
+#endif
     (void) index; // for multiple configurations
 #ifdef ENABLE_WAKE_HID
     if (usb_keyboard_only) {
@@ -1130,6 +1139,9 @@ static uint16_t _desc_str[60 + 1];
 // Invoked when received GET STRING DESCRIPTOR request
 // Application return pointer to descriptor, whose contents must exist long enough for transfer to complete
 uint16_t const *tud_descriptor_string_cb(uint8_t index, uint16_t langid) {
+#ifdef DS5_GIP_M2
+    if (m2::xbox) return gip::tud_descriptor_string_cb(index, langid);
+#endif
     (void) langid;
     size_t chr_count;
 
@@ -1219,6 +1231,9 @@ uint8_t const desc_bos[] = {
 };
 
 uint8_t const *tud_descriptor_bos_cb(void) {
+#ifdef DS5_GIP_M2
+    if (m2::xbox) return nullptr;
+#endif
     // BOS carries the MS OS 2.0 selective-suspend opt-in, only meaningful for wake.
     // When wake is off the device is USB 2.0 and the host won't ask -- guard anyway.
     if (!get_config().enable_wake) return nullptr;
@@ -1266,6 +1281,9 @@ TU_VERIFY_STATIC(sizeof(desc_ms_os_20) == MS_OS_20_DESC_LEN, "MS OS 2.0 descript
 // platform capability, then issues this vendor request to fetch the
 // descriptor set itself.
 bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_request_t const *request) {
+#ifdef DS5_GIP_M2
+    if (m2::xbox) return gip::tud_vendor_control_xfer_cb(rhport, stage, request);
+#endif
     if (!get_config().enable_wake) return false;
     if (stage != CONTROL_STAGE_SETUP) return true;
     if (request->bmRequestType_bit.type != TUSB_REQ_TYPE_VENDOR) return false;

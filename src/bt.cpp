@@ -27,6 +27,10 @@
 #include "wake.h"
 #include "usb.h"
 #include "button_shortcut.h"
+#ifdef DS5_GIP_M2
+#include "gip/mode.h"
+#include "gip/rumble.h"
+#endif
 #include "pico/util/queue.h"
 #include "pico/time.h"
 #include "pico/platform.h"
@@ -87,6 +91,12 @@ static hci_con_handle_t acl_handle = HCI_CON_HANDLE_INVALID;
 static uint16_t hid_control_cid;
 static uint16_t hid_interrupt_cid;
 static bt_data_callback_t bt_data_callback = nullptr;
+#ifdef DS5_GIP_M2
+// On a reconnect in Xbox mode the control channel can open last. Request
+// calibration first as on M1, then warm the native cache before switching back.
+static constexpr uint8_t gip_features[] = {0x05, 0x20, 0x09, 0x22};
+static uint8_t gip_feature_index = sizeof(gip_features);
+#endif
 static int8_t bt_rssi = 0;
 unordered_map<uint8_t, vector<uint8_t> > feature_data;
 // Bumped every time a feature report arrives on the HID control channel.
@@ -760,12 +770,20 @@ static void __not_in_flash_func(hci_packet_handler)(uint8_t packet_type, uint16_
         }
 
         case HCI_EVENT_DISCONNECTION_COMPLETE: {
-#if !ENABLE_SERIAL
+#ifdef DS5_GIP_M2
+            gip_feature_index = sizeof(gip_features);
+            m2::on_disconnect();
+#endif
+#if !ENABLE_SERIAL && !defined(DS5_GIP_M1)
             // Hide the USB device when no controller is paired (upstream behavior), EXCEPT when
             // wake is on (stay on the bus so a returning controller can signal a host wake) or
             // while the host is suspended -- hiding then re-showing re-enumerates, and a USB
             // re-connect wakes a sleeping host. Defer the hide until the host is awake.
-            if (!get_config().enable_wake && !tud_suspended() && !host_sleep_in_progress()) {
+            if (!get_config().enable_wake && !tud_suspended() && !host_sleep_in_progress()
+#ifdef DS5_GIP_M2
+                && m2::native()
+#endif
+            ) {
                 tud_disconnect();
             }
 #endif
@@ -834,6 +852,11 @@ static void __not_in_flash_func(l2cap_packet_handler)(uint8_t packet_type, uint1
                 bt_disconnect();
             }
         } else if (channel == hid_control_cid) {
+#ifndef DS5_GIP_M1
+            // Only the native USB personality needs a feature cache and remount.
+#ifdef DS5_GIP_M2
+            if (size < 2 || (packet[0] == 0xA3 && packet[1] == 0x20 && size < 24)) return;
+#endif
             if (packet[0] == 0xA3) {
                 const uint8_t report_id = packet[1];
                 feature_data[report_id].assign(packet + 2, packet + size);
@@ -844,6 +867,12 @@ static void __not_in_flash_func(l2cap_packet_handler)(uint8_t packet_type, uint1
                 printf_hexdump(packet, size);
 #endif
                 if (report_id == 0x20) {
+#ifdef DS5_GIP_M2
+                    // Read the real controller revision before any Edge
+                    // compatibility substitution. HIDP prefix shifts by one.
+                    const uint16_t firmware = size >= 47 ? packet[45] | (packet[46] << 8) : 0;
+                    gip::rumble::controller(firmware, packet[23] == 0x44);
+#endif
                     if (packet[23] == 0x44) {
                         printf("Connected DSE Controller\n");
                         is_dse = true;
@@ -864,6 +893,7 @@ static void __not_in_flash_func(l2cap_packet_handler)(uint8_t packet_type, uint1
             }
 
             bt_data_callback(CONTROL, packet, size);
+#endif
         } else {
             printf("[L2CAP] Data on unknown channel 0x%04X (Interrupt: 0x%04X, Control: 0x%04X)\n",
                    channel, hid_interrupt_cid, hid_control_cid);
@@ -906,7 +936,16 @@ static void __not_in_flash_func(l2cap_packet_handler)(uint8_t packet_type, uint1
 
                     printf("Init DualSense\n");
 
-                    init_feature();
+#ifndef DS5_GIP_M1
+#ifdef DS5_GIP_M2
+                    if (!m2::native()) {
+                        feature_data.clear();
+                    } else
+#endif
+                    {
+                        init_feature();
+                    }
+#endif
                     SetStateData state = {
                         .AllowAudioControl = 1,
                         .MicSelect = get_config().mic_select,
@@ -916,15 +955,21 @@ static void __not_in_flash_func(l2cap_packet_handler)(uint8_t packet_type, uint1
                         .LightFadeAnimation = LightFadeAnimation::FadeOut,
                         .LightBrightness = LightBrightness::Bright,
                     };
+#ifdef DS5_GIP_M2
+                    apply_lightbar_color(state, m2::lightbar());
+#else
                     apply_lightbar_color(state, get_config().lightbar);
+#endif
                     update_state(state);
 
+#ifndef DS5_GIP_M1
                     // Re-arm controller mic streaming for the new link. The 0x32
                     // mic-status packet is otherwise only sent when the host opens
                     // or closes the USB mic interface, so a controller that
                     // reconnects while the host still holds that interface open
                     // never gets told to stream and the mic stays silent.
                     update_mic_status();
+#endif
 
                     const auto mtu = l2cap_get_remote_mtu_for_local_cid(hid_interrupt_cid);
                     printf("[L2CAP] Remote Interrupt MTU: %d\n", mtu);
@@ -938,6 +983,20 @@ static void __not_in_flash_func(l2cap_packet_handler)(uint8_t packet_type, uint1
                     printf("[L2CAP] Unknown Channel psm: 0x%02X", psm);
                 }
 
+#ifdef DS5_GIP_M2
+                if (!m2::native() && hid_control_cid && hid_interrupt_cid &&
+                    (!new_pair || psm == PSM_HID_INTERRUPT)) {
+                    gip_feature_index = 0;
+                    l2cap_request_can_send_now_event(hid_control_cid);
+                }
+#elif defined(DS5_GIP_M1)
+                // Request calibration once to enable full BT reports. When we
+                // initiate pairing, create_channel assigns an interrupt CID
+                // before the channel is open. On reconnect either can open last.
+                if (hid_control_cid && hid_interrupt_cid && (!new_pair || psm == PSM_HID_INTERRUPT)) {
+                    l2cap_request_can_send_now_event(hid_control_cid);
+                }
+#endif
                 /*if (hid_control_cid != 0 && hid_interrupt_cid != 0) {
                     printf("[L2CAP] HID channels ready, request CAN_SEND_NOW for SET_PROTOCOL\n");
                     l2cap_request_can_send_now_event(hid_control_cid);
@@ -978,12 +1037,32 @@ static void __not_in_flash_func(l2cap_packet_handler)(uint8_t packet_type, uint1
         }
 
         case L2CAP_EVENT_CAN_SEND_NOW: {
+#ifdef DS5_GIP_M2
+            if (l2cap_event_can_send_now_get_local_cid(packet) == hid_control_cid) {
+                if (gip_feature_index < sizeof(gip_features)) {
+                    uint8_t request[] = {0x43, gip_features[gip_feature_index++]};
+                    bt_send_control(request, sizeof(request));
+                    if (gip_feature_index < sizeof(gip_features)) l2cap_request_can_send_now_event(hid_control_cid);
+                }
+                break;
+            }
+#elif defined(DS5_GIP_M1)
+            if (l2cap_event_can_send_now_get_local_cid(packet) == hid_control_cid) {
+                uint8_t calibration[] = {0x43, 0x05};
+                bt_send_control(calibration, sizeof(calibration));
+                break;
+            }
+#endif
             // printf("[L2CAP] L2CAP_EVENT_CAN_SEND_NOW\n");
 
             send_element send_packet{};
             if (queue_try_remove(&send_fifo, &send_packet)) {
                 const uint8_t status = l2cap_send(hid_interrupt_cid, send_packet.data, send_packet.len);
                 if (status != 0) {
+#ifdef DS5_GIP_M2
+                    if (m2::xbox && send_packet.len == 79 && send_packet.data[1] == 0x31)
+                        gip::rumble::send_failed();
+#endif
                     printf("[L2CAP] L2CAP Send Error, Status: 0x%02X\n", status);
                 }
             }
@@ -1014,6 +1093,12 @@ static bool control_send_wait(const uint8_t *data, uint16_t len, uint16_t timeou
 
     return false;
 }
+
+#ifdef DS5_GIP_M2
+void bt_discard_pending_output() {
+    while (queue_try_remove(&send_fifo, nullptr)) {}
+}
+#endif
 
 bool __not_in_flash_func(bt_write)(const uint8_t *data, const uint16_t len) {
     if (hid_interrupt_cid == 0) return false;
@@ -1141,6 +1226,14 @@ bool update_state(const SetStateData &state) {
     pkt[1] = 0x10;
     pkt[2] = 0x90;
     pkt[3] = 0x3f;
+#ifdef DS5_GIP_M2
+    if (m2::xbox) {
+        SetStateData output = state;
+        gip::rumble::overlay(output);
+        memcpy(pkt + 4, &output, sizeof(output));
+        return bt_write(pkt, sizeof(pkt));
+    }
+#endif
     memcpy(pkt + 4, &state, sizeof(SetStateData));
     return bt_write(pkt, sizeof(pkt));
 }

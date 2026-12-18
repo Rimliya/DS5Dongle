@@ -17,6 +17,9 @@
 #include "button_shortcut.h"
 #include "config.h"
 #include "touchpad_mouse.h"
+#ifdef DS5_GIP_M2
+#include "gip/mode.h"
+#endif
 
 
 #define WAKE_KBD_INSTANCE     usb_keyboard_instance()
@@ -130,6 +133,25 @@ void wake_init(void) {
     critical_section_init(&wake_cs);
 }
 
+#ifdef DS5_GIP_M2
+// Called between TinyUSB instances on core 0. Retain the BT controller type
+// and initialization timestamp, but no wake or remount from the old USB bus.
+void wake_reset_usb_session() {
+    state = WAKE_IDLE;
+    host_suspended = false;
+    host_resumed_event = false;
+    resume_at_us = 0;
+    suspend_at_us = 0;
+    reconnect_started_us = 0;
+    reconnect_until_us = 0;
+    reconnect_retries = 0;
+    pending_usb_reconnect = false;
+    prev_b7 = 0x08;
+    prev_b8 = prev_b9 = 0;
+    key_attempts = 0;
+}
+#endif
+
 // Called right before a deliberate USB reconnect (FUNC_RECONNECT): arm a grace window so the
 // suspend the reconnect causes is ignored, and drop any already-pending disconnect.
 void wake_note_usb_reconnect(void) {
@@ -143,11 +165,17 @@ void wake_note_usb_reconnect(void) {
 // With wake enabled, serialize both directions of the USB mode switch in wake_task().
 bool wake_defer_usb_reconnect(void) {
     controller_initialized = true;
+#ifdef DS5_GIP_M2
+    if (!m2::native()) return true;
+#endif
     pending_usb_reconnect = get_config().enable_wake;
     return pending_usb_reconnect;
 }
 
 extern "C" void tud_suspend_cb(bool remote_wakeup_en) {
+#ifdef DS5_GIP_M2
+    if (m2::xbox) return gip::tud_suspend_cb(remote_wakeup_en);
+#endif
     button_shortcut_reset(); // Never carry a latched modifier across USB suspend.
     touchpad_mouse_on_usb_suspend();
     WAKE_DBG("tud_suspend_cb remote_wakeup_en=%d prev_state=%s",
@@ -193,6 +221,9 @@ extern "C" void tud_suspend_cb(bool remote_wakeup_en) {
 
 void wake_on_bt_connect(void) {
     controller_connected_at_us = time_us_64();
+#ifdef DS5_GIP_M2
+    if (!m2::native()) return;
+#endif
     if (!get_config().enable_wake) return;
     critical_section_enter_blocking(&wake_cs);
     const bool should_wake = (host_suspended || tud_suspended()) &&
@@ -205,6 +236,9 @@ void wake_on_bt_connect(void) {
 }
 
 extern "C" void tud_resume_cb(void) {
+#ifdef DS5_GIP_M2
+    if (m2::xbox) return gip::tud_resume_cb();
+#endif
     WAKE_DBG("tud_resume_cb state=%s", wake_state_name(state));
     host_suspended = false;
     host_resumed_event = true;
@@ -224,6 +258,10 @@ extern "C" void tud_resume_cb(void) {
 }
 
 extern "C" void tud_mount_cb(void) {
+#ifdef DS5_GIP_M2
+    m2::on_mount();
+    if (m2::xbox) return gip::tud_mount_cb();
+#endif
     button_shortcut_reset();
     touchpad_mouse_on_usb_mount();
     usb_reconfiguring = false;
@@ -244,6 +282,9 @@ extern "C" void tud_mount_cb(void) {
 
 void wake_on_bt_input(const uint8_t *hid_input, uint16_t len) {
     if (!get_config().enable_wake) return;
+#ifdef DS5_GIP_M2
+    if (!m2::native()) return;
+#endif
     if (len < 10) return;
     // DualSense BT 0x31 input report layout (after main.cpp's `data + 3` skip):
     //   byte 7 low nibble: D-pad direction (0x08 idle); high nibble: face buttons

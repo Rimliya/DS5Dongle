@@ -64,6 +64,9 @@ struct audio_raw_element {
 
 struct mic_element {
     uint8_t data[MIC_OPUS_SIZE];
+#ifdef DS5_GIP_M2
+    bool reset_session;
+#endif
 };
 
 struct mic_decode_element {
@@ -303,6 +306,30 @@ void __not_in_flash_func(audio_bt_task)() {
     }
 }
 
+#ifdef DS5_GIP_M2
+static bool mic_clock_running = false;
+static uint audio_buf_pos = 0;
+static int haptic_buf_pos = 0;
+
+// Called with the native USB producer stopped. The core 1 consumer may
+// still be working on one packet. Serialize the reset behind it via the
+// existing mic queue instead of waiting on / restarting the audio core.
+void audio_end_session() {
+    set_mic_active(false);
+    mic_clock_running = false;
+    audio_buf_pos = 0;
+    haptic_buf_pos = 0;
+    audio_active_until_us = speaker_active_until_us = 0;
+    mic_elastic_reset();
+    resampler.Reset();
+    while (queue_try_remove(&haptics_fifo, nullptr)) {}
+    while (queue_try_remove(&audio_fifo, nullptr)) {}
+    while (queue_try_remove(&mic_fifo, nullptr)) {}
+    const mic_element reset{.data = {}, .reset_session = true};
+    queue_try_add(&mic_fifo, &reset); // sole producer, queue just emptied
+}
+#endif
+
 void __not_in_flash_func(audio_loop)() {
     const Config_body &cfg = get_config();
     const bool mic_enabled = mic_active && cfg.mic_select != 3;
@@ -314,7 +341,9 @@ void __not_in_flash_func(audio_loop)() {
     // so about 20 ms of silence would go in every second. A slice is still
     // sent while the elastic buffer refills (silence then), which keeps the
     // stream alive for hosts such as macOS CoreAudio.
+#ifndef DS5_GIP_M2
     static bool mic_clock_running = false;
+#endif
     static uint64_t mic_t0_us = 0;
     static uint64_t mic_slices = 0;
     if (mic_enabled) {
@@ -384,7 +413,9 @@ void __not_in_flash_func(audio_loop)() {
     const bool speaker_enabled = speaker_wanted(cfg);
 
     static float audio_buf[512 * 2];
+#ifndef DS5_GIP_M2
     static uint audio_buf_pos = 0;
+#endif
     WDL_ResampleSample *in_buf;
     int nframes = resampler.ResamplePrepare(frames, OUTPUT_CHANNELS, &in_buf);
 
@@ -425,7 +456,9 @@ void __not_in_flash_func(audio_loop)() {
     const int out_frames = resampler.ResampleOut(out_buf, nframes, nframes / 4, OUTPUT_CHANNELS);
 
     static int8_t haptic_buf[SAMPLE_SIZE];
+#ifndef DS5_GIP_M2
     static int haptic_buf_pos = 0;
+#endif
 
     // 4. 转换为int8并缓冲，满64字节即组包发送
     for (int i = 0; i < out_frames; i++) {
@@ -540,6 +573,16 @@ static void __not_in_flash_func(mic_proc)() {
     if (!queue_try_remove(&mic_fifo, &mic_packet)) {
         return;
     }
+#ifdef DS5_GIP_M2
+    if (mic_packet.reset_session) {
+        while (queue_try_remove(&audio_spk_fifo, nullptr)) {}
+        while (queue_try_remove(&mic_decode_fifo, nullptr)) {}
+        resampler_audio.Reset();
+        opus_encoder_ctl(encoder, OPUS_RESET_STATE);
+        if (decoder) opus_decoder_ctl(decoder, OPUS_RESET_STATE);
+        return;
+    }
+#endif
     if (!mic_active || get_config().mic_select == 3) {
         return;
     }

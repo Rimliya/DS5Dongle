@@ -105,6 +105,17 @@ struct Elastic {
 // only has to follow ppm-level drift.
 static Elastic<1, 6144> mic{.target = 2400, .kp_ppb = 100, .ti_s = 60};
 
+#ifdef DS5_GIP_M2
+// Drop unread samples in place. Assigning a new Elastic would put a 12 KiB
+// temporary on core 0's stack. try_start() resets the block accumulators.
+void mic_elastic_reset() {
+    mic.running = false;
+    mic.rd = static_cast<uint64_t>(mic.wr) << 32;
+    mic.step = ONE_Q32;
+    mic.integ_q16 = 0;
+}
+#endif
+
 void __not_in_flash_func(mic_elastic_write)(const int16_t *samples, int count) {
     mic.push(samples, count);
 }

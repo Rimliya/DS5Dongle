@@ -8,6 +8,9 @@
 #include <cstdint>
 
 void audio_init();
+#ifdef DS5_GIP_M2
+void audio_end_session();
+#endif
 void audio_loop();
 void core1_entry();
 void set_headset(bool state);

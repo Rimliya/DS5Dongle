@@ -9,6 +9,9 @@
 
 #ifdef ENABLE_WAKE_HID
 void wake_init(void);
+#ifdef DS5_GIP_M2
+void wake_reset_usb_session();
+#endif
 void wake_on_bt_connect(void);
 void wake_on_bt_input(const uint8_t *hid_input, uint16_t len);
 void wake_on_bt_disconnect(void);

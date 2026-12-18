@@ -9,6 +9,9 @@
 #include "utils.h"
 #include "usb.h"
 #include "wake.h"
+#ifdef DS5_GIP_M2
+#include "gip/mode.h"
+#endif
 #include "audio.h"
 #include "pico/time.h"
 #include "hardware/watchdog.h"
@@ -256,6 +259,9 @@ bool tud_audio_set_req_entity_cb(uint8_t rhport, tusb_control_request_t const *p
 }
 
 void tud_hid_report_complete_cb(uint8_t instance, uint8_t const *report, uint16_t len) {
+#ifdef DS5_GIP_M2
+    if (m2::phase == m2::Phase::Draining) m2::release_hid();
+#endif
     (void) instance;
     (void) len;
 }

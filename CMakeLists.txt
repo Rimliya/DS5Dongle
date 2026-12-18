@@ -121,6 +121,29 @@ pico_sdk_init()
 
 # Add executable. Default name is the project name, version 0.1
 
+option(DS5_GIP_M1 "Private Windows GIP input test (Pico 2 W only, no DS5 USB interfaces)" OFF)
+option(DS5_GIP_M2 "Standard Pico 2 W with switchable private Windows GIP output" OFF)
+if (DS5_GIP_M2 AND (DS5_GIP_M1 OR DISABLE_SPEAKER_PROC))
+    message(FATAL_ERROR "DS5_GIP_M2 requires the full standard build, without DS5_GIP_M1 or DISABLE_SPEAKER_PROC")
+endif()
+if (DS5_GIP_M1 OR DS5_GIP_M2)
+    if (NOT PICO_BOARD STREQUAL "pico2_w" OR PICO_W_BUILD OR WAVESHARE_RP2350B_PLUS_W_BUILD
+        OR ENABLE_SERIAL OR ENABLE_UART OR WAKE_DEBUG OR ENABLE_DEBUG OR NOT SYS_CLOCK_KHZ_VALUE EQUAL 150000)
+        message(FATAL_ERROR "GIP requires a standard 150 MHz Pico 2 W build without debug/CDC/UART")
+    endif()
+endif()
+if (DS5_GIP_M1)
+    add_executable(ds5-bridge
+        src/gip/main.cpp
+        src/bt.cpp
+        src/button_functions.cpp
+        src/button_shortcut.cpp # stored configuration validation only
+        src/config.cpp
+        src/status_gpio.cpp
+        src/ram_mem.c
+    )
+    target_compile_definitions(ds5-bridge PRIVATE DS5_GIP_M1=1 CFG_TUSB_CONFIG_FILE="gip/tusb_config.h")
+else()
 add_executable(ds5-bridge
         src/usb_descriptors.cpp
         src/main.cpp
@@ -139,6 +162,16 @@ add_executable(ds5-bridge
         src/button_utils.cpp
         src/button_utils.h
 )
+if (DS5_GIP_M2)
+    target_sources(ds5-bridge PRIVATE src/gip/mode.cpp src/gip/rumble.cpp)
+    target_compile_definitions(ds5-bridge PRIVATE DS5_GIP_M2=1)
+endif()
+endif()
+
+if (DS5_GIP_M1 OR DS5_GIP_M2)
+    target_sources(ds5-bridge PRIVATE src/gip/protocol.cpp src/gip/usb.cpp src/gip/timer.cpp)
+    target_link_libraries(ds5-bridge pico_rand pico_unique_id)
+endif()
 
 if (ENABLE_DEBUG)
         target_sources(ds5-bridge PRIVATE src/debug.cpp)
@@ -148,6 +181,7 @@ if (ENABLE_BATT_LED)
         target_sources(ds5-bridge PRIVATE src/battery_led.cpp)
 endif ()
 
+if (NOT DS5_GIP_M1)
 # Cockos WDLResampler
 add_library(wdl_resampler STATIC
         src/wdl_resample.cpp
@@ -180,6 +214,8 @@ add_custom_target(opus_ram_relocate ALL DEPENDS ${CMAKE_BINARY_DIR}/opus_ram_rel
 add_dependencies(ds5-bridge opus_ram_relocate)
 
 target_compile_options(wdl_resampler PRIVATE -fsigned-char)
+target_compile_definitions(wdl_resampler PRIVATE WDL_RESAMPLE_TYPE=float)
+set(DS5_AUDIO_LIBS wdl_resampler opus)
 
 # Phase A.2: Move WDL_Resampler hot-path methods to RAM via .time_critical sections.
 # -ffunction-sections gives each function its own .text.<mangled_symbol> section.
@@ -195,6 +231,7 @@ add_custom_command(TARGET wdl_resampler POST_BUILD
         $<TARGET_FILE:wdl_resampler>
     COMMENT "Phase A.2: relocating WDL_Resampler hot-path methods to .time_critical.*"
 )
+endif()
 
 # Phases B.2-B.4: Move per-packet BT/USB hot-path functions that live in pristine
 # SDK/submodule sources (btstack, cyw43-driver, tinyusb, pico_util) into RAM. They
@@ -293,9 +330,6 @@ set_source_files_properties(src/ram_mem.c PROPERTIES COMPILE_OPTIONS
         "-fno-builtin;-fno-tree-loop-distribute-patterns")
 
 target_compile_options(ds5-bridge PRIVATE -fsigned-char)
-target_compile_definitions(wdl_resampler PRIVATE
-        WDL_RESAMPLE_TYPE=float
-)
 if(${SYS_CLOCK_KHZ_VALUE} GREATER 266000)
     set(PICO_FLASH_SPI_CLKDIV 4)
 else()
@@ -306,10 +340,9 @@ target_compile_definitions(ds5-bridge PRIVATE PICO_EMBED_XIP_SETUP=1)
 target_compile_definitions(ds5-bridge PRIVATE
         CYW43_LWIP=0
         ENABLE_SERIAL=${ENABLE_SERIAL_VALUE}
-        # 0 (not 1): flash_safe_execute() must really park core1 while flash is
-        # accessed - both config_save() and the BOOTSEL CSn float poll. core1_entry
-        # registers via flash_safe_execute_core_init().
-        PICO_FLASH_ASSUME_CORE1_SAFE=0
+        # Native audio launches core1 and must park it during flash access.
+        # The input-only M1 image never launches core1.
+        PICO_FLASH_ASSUME_CORE1_SAFE=$<BOOL:${DS5_GIP_M1}>
         WDL_RESAMPLE_TYPE=float
         ENABLE_DEBUG=${ENABLE_DEBUG_VALUE}
         ENABLE_REBOOT_BOOTSEL=${ENABLE_REBOOT_BOOTSEL_VALUE}
@@ -328,12 +361,14 @@ target_compile_definitions(ds5-bridge PRIVATE
 # the wake/keyboard descriptors and TinyUSB capacity compile in; the interface and
 # behavior are only presented/run when enabled at runtime (see usb_descriptors.cpp,
 # wake.cpp).
+if (NOT DS5_GIP_M1)
 target_compile_definitions(ds5-bridge PRIVATE ENABLE_WAKE_HID)
 target_sources(ds5-bridge PRIVATE
         src/wake.cpp
         src/button_shortcut.cpp
         src/touchpad_mouse.cpp
 )
+endif()
 
 option(WAKE_DEBUG "Print wake-FSM transitions to UART (developer use)" OFF)
 if(WAKE_DEBUG)
@@ -380,8 +415,7 @@ target_link_libraries(ds5-bridge
         pico_btstack_cyw43
         tinyusb_device
         tinyusb_board
-        wdl_resampler
-        opus
+        ${DS5_AUDIO_LIBS}
 )
 
 pico_add_extra_outputs(ds5-bridge)

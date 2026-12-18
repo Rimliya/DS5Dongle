@@ -18,6 +18,9 @@
 #include "pico/time.h"
 #include "audio.h"
 #include "usb.h"
+#ifdef DS5_GIP_M2
+#include "gip/mode.h"
+#endif
 
 extern bool spk_active;
 
@@ -35,6 +38,9 @@ bool is_pico_cmd(uint8_t report_id) {
 }
 
 uint16_t pico_cmd_get(uint8_t report_id, uint8_t *buffer, uint16_t reqlen) {
+#ifdef DS5_GIP_M2
+    if (report_id == 0xf6) return m2::status(buffer, reqlen);
+#endif
     if (report_id == 0xf7) {
         printf("[HID] Receive 0xf7 getting config\n");
         if (sizeof(Config_body) > reqlen) {
@@ -103,6 +109,12 @@ void pico_cmd_set(uint8_t report_id, uint8_t const *buffer, uint16_t bufsize) {
     if (bufsize == 0) {
         return;
     }
+#ifdef DS5_GIP_M2
+    if (report_id == 0xf6 && buffer[0] == 0x47) {
+        m2::command(buffer, bufsize);
+        return;
+    }
+#endif
 
 #if ENABLE_REBOOT_BOOTSEL
     if (report_id == 0xf6 && buffer[0] == PICO_CMD_REBOOT_BOOTSEL) {
@@ -134,7 +146,11 @@ void pico_cmd_set(uint8_t report_id, uint8_t const *buffer, uint16_t bufsize) {
     }
     if (buffer[0] == PICO_CMD_SAVE_TO_FLASH) {
         printf("[CMD] Enter config save func\n");
+#ifdef DS5_GIP_M2
+        m2::saved(config_save());
+#else
         config_save();
+#endif
     }
     if (buffer[0] == PICO_CMD_RECONNECT_USB) {
         printf("[CMD] Enter tud reconnect func\n");
