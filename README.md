@@ -4,8 +4,15 @@
 
 > Turn a Raspberry Pi Pico2W (or other compatible board) into a wireless adapter for the DualSense (DS5) controller.
 
-***This repository only implements the core functionality of DS5Dongle — making a wireless controller appear as a wired
-connection. For additional features, please refer to [Community Fork](#Community-Fork)***
+## DS5Dongle-GIP for Windows 11
+
+This branch adds an optional dual-mode firmware for Pico 2 W. Hold **Create + Options** for about two seconds to switch between native DualSense and Xbox One GIP. Power-on defaults to DualSense. The standard build keeps GIP disabled.
+
+- [Firmware build and hardware checks](docs/GIP-M2.md) cover the M2 build flags, Windows drivers and test status. This is a Windows PC experiment using a shared test USB ID. Xbox consoles are unsupported.
+- [Windows console](desktop/) provides a battery widget, connection alerts and controller settings. From the repository root, run `dotnet run --project desktop/DS5Dongle.csproj -c Release` with the .NET 10 SDK and WebView2 Runtime on Windows x64.
+- [Offline settings page](web/index.html) runs locally in Edge or Chrome after you download the repository. Xbox battery reporting requires the desktop console and R3 firmware. Hardware verification is pending (**UNVERIFIED**).
+
+The instructions below describe the upstream firmware. See also [Community Fork](#Community-Fork).
 
 ## Overview
 

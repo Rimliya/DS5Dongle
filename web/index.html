@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="referrer" content="no-referrer">
+  <title>DS5Dongle · 手柄控制台</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="mast">
+    <div class="wrap mast-inner">
+      <div class="brand" aria-label="DS5Dongle GIP">
+        <svg viewBox="0 0 44 36" aria-hidden="true"><path fill="currentColor" d="M12 3h15l-5 7H8zM5 14h15l-5 7H1zM11 25h15l-5 7H7z"/><path fill="var(--ink)" d="m31 3 11 14-11 15h-7l11-15-11-14z"/></svg>
+        DS5Dongle <span>GIP</span>
+      </div>
+      <nav aria-label="配置导航">
+        <button data-page="home" aria-current="page">控制台</button>
+        <button data-page="settings">原生设置</button>
+        <button data-page="map">按键映射</button>
+        <button data-page="keys">快捷键</button>
+        <button data-page="diag">诊断</button>
+      </nav>
+      <div class="actions">
+        <button id="widget" class="bare" data-icon="battery" hidden>电量浮窗</button>
+        <button id="theme" class="icon bare" aria-label="切换明暗主题" title="切换明暗主题" data-icon="sun"></button>
+        <button class="primary" id="connect" data-icon="plug">连接设备</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div class="title"><h1 id="page-title">手柄控制台</h1><span id="link-tag" class="tag">离线预览</span></div>
+      <div class="actions" id="files">
+        <input type="file" id="file" accept=".json,application/json" hidden>
+        <button id="import" class="bare" data-icon="up">导入配置</button>
+        <button id="export" class="bare" data-icon="down">导出配置</button>
+      </div>
+    </div>
+    <div class="notice" id="notice" role="status" hidden></div>
+    <div id="pages">
+      <section id="home" class="dashboard" aria-label="手柄控制台">
+        <article class="panel hero">
+          <div class="hero-head">
+            <div>
+              <p class="eyebrow" id="hero-source">PICO 2 W &nbsp; / &nbsp; RP2350</p>
+              <h2 id="hero-name" lang="en">DualSense</h2>
+            </div>
+            <div class="signals">
+              <span data-icon="radio" title="蓝牙信号强度"><b id="rssi">—</b></span>
+              <span data-icon="battery" title="手柄电量"><b id="battery">—</b></span>
+            </div>
+          </div>
+          <div class="stage" id="stage">
+            <div class="halo"></div>
+            <div id="controller"></div>
+          </div>
+          <div class="readout">
+            <div class="readout-title"><span data-icon="wave">实时输入</span><small id="input-state">连接设备后显示</small></div>
+            <div id="meters">
+              <div><div class="spread">L2 <output id="lt">—</output></div><div class="meter"><i id="lt-line"></i></div></div>
+              <div><strong>左摇杆</strong><output id="left-xy">— , —</output></div>
+              <div><strong>右摇杆</strong><output id="right-xy">— , —</output></div>
+              <div><div class="spread">R2 <output id="rt">—</output></div><div class="meter"><i id="rt-line"></i></div></div>
+            </div>
+          </div>
+        </article>
+        <aside>
+          <article class="panel card">
+            <div class="spread"><h2 data-icon="switch">输出模式</h2><small id="mode-tag">仅预览</small></div>
+            <div class="modes">
+              <button id="ds" aria-pressed="true"><span data-icon="pad">DualSense</span><small>原生 HID + 音频</small></button>
+              <button id="xb" aria-pressed="false"><span data-icon="xbox">Xbox One</span><small>Windows GIP</small></button>
+            </div>
+            <div id="combo" tabindex="0" aria-label="触摸板左侧 Create 和右侧 Options 同时按住两秒，可双向切换">
+              <kbd>Create</kbd><span>+</span><kbd>Options</kbd><span>同时按住 2 秒切换</span>
+            </div>
+            <p class="note" id="mode-hint">两个小键分别位于触摸板左右。切换时 USB 会重连。</p>
+            <button class="secondary full" id="switch" hidden>切换到 Xbox One</button>
+            <div id="pulses" class="actions" hidden>
+              <button class="secondary" id="pulse">左右主震动</button>
+              <button class="secondary" id="impulse">L2 / R2 震动</button>
+            </div>
+          </article>
+          <article class="panel card battery-card" id="power-card" hidden>
+            <div class="spread"><h2 data-icon="battery">手柄电量</h2><small id="charge-state"></small></div>
+            <div class="power-line"><b id="power-percent">—</b><div id="battery-bars" aria-hidden="true"></div></div>
+            <div class="stat-pair"><span>蓝牙连接</span><strong id="bt-state"></strong></div>
+            <div class="stat-pair"><span>Xbox 握手</span><strong id="handshake"></strong></div>
+            <div class="stat-pair"><span>USB 错误</span><strong id="usb-errors"></strong></div>
+            <p class="note" id="power-hint"></p>
+          </article>
+          <article class="panel card light" id="light-card">
+            <div class="spread"><h2 data-icon="bulb">灯带颜色</h2><button class="text" id="default-led">恢复金色</button></div>
+            <div class="picker">
+              <label id="color-cover" title="打开颜色选择器"><input type="color" aria-label="选择灯带颜色" id="color"></label>
+              <input id="hex" maxlength="7" spellcheck="false" aria-label="十六进制颜色">
+              <div id="swatches" aria-label="预设颜色"></div>
+            </div>
+            <div id="led-settings"></div>
+            <p class="note" id="led-hint">原生模式允许游戏改色。Xbox 握手完成后使用绿色灯带。</p>
+          </article>
+        </aside>
+      </section>
+      <section id="settings" hidden aria-label="原生设置">
+        <p class="section-note">这里的设置用于原生模式。更改 USB 描述符后，请先应用，再到诊断页重连 USB。</p>
+        <div id="setting-groups" class="two"></div>
+      </section>
+      <section id="map" hidden aria-label="按键映射">
+        <div class="subbar">
+          <div class="seg" aria-label="按键类别">
+            <button data-map="buttons" aria-pressed="true">实体按键</button>
+            <button data-map="pad" aria-pressed="false">触摸板</button>
+            <button data-map="stick" aria-pressed="false">摇杆方向</button>
+          </div>
+          <button id="map-reset" data-icon="undo" class="bare">重置本组</button>
+        </div>
+        <p class="section-note" id="map-note"></p>
+        <div class="two" id="map-groups"></div>
+      </section>
+      <section id="keys" hidden aria-label="快捷键">
+        <p id="key-note" class="section-note">最多 9 组快捷键。可以把单键、组合键或摇杆方向设为触发条件。</p>
+        <div class="editor">
+          <div class="panel key-list" id="slots" aria-label="选择快捷键"></div>
+          <div class="panel card" id="key-editor"></div>
+        </div>
+      </section>
+      <section id="diag" hidden aria-label="设备诊断">
+        <div class="subbar">
+          <p class="note" id="diag-time">连接设备后可读取固件与蓝牙状态。</p>
+          <div class="actions">
+            <button class="secondary" id="refresh" data-icon="reload" disabled>刷新状态</button>
+            <button class="secondary" id="remount" data-icon="plug" disabled>重连 USB</button>
+          </div>
+        </div>
+        <div id="diag-body" class="two"></div>
+        <details class="panel card" open>
+          <summary>连接和验证指南</summary>
+          <ol class="guide">
+            <li>在 Windows 11 上用新版 Edge 或 Chrome 打开本页。通过蓝牙把手柄连到 Pico，点击「连接设备」，选择 Pico 提供的 Wireless Controller 或 DualSense 手柄接口。</li>
+            <li>原生配置只接受带触控、灯光和摇杆扩展的 v5 固件。应用仅修改内存，断电后恢复。写入闪存前请先导出原有配置。</li>
+            <li>同时按住触摸板左侧 Create 和右侧 Options 约 2 秒。等 USB 重连后松开两个键。Xbox 模式下绿色灯带表示固件已收到 START。</li>
+            <li>Xbox 模式只提供 GIP，浏览器无法通过 WebHID 读取固件。按手柄按键后，若浏览器报告了一个 Xbox 手柄，可在控制台观察输入。再次按住组合键切回原生，重新连接本页，查看上一轮记录。</li>
+            <li>设备列表为空时先退出占用手柄的程序。若浏览器限制本地文件的 WebHID 权限，可从本机 localhost 打开此页面。页面不会自动安装驱动、写闪存或刷固件。</li>
+          </ol>
+        </details>
+      </section>
+    </div>
+  </main>
+  <footer>
+    <div class="wrap bottom">
+      <div id="dirty" aria-live="polite">离线编辑仅保存在当前页面</div>
+      <div class="actions">
+        <button id="undo" class="bare" data-icon="undo" disabled>撤销</button>
+        <button id="read" class="secondary" data-icon="reload" disabled>读取</button>
+        <button id="apply" class="secondary" disabled>临时应用</button>
+        <button id="save" class="primary" data-icon="save" disabled>写入闪存</button>
+      </div>
+    </div>
+  </footer>
+  <dialog id="confirm">
+    <h2 id="confirm-title"></h2><p id="confirm-message"></p>
+    <form method="dialog" class="actions">
+      <button value="cancel" class="secondary" autofocus>取消</button>
+      <button value="ok" class="primary" id="confirm-ok">继续</button>
+    </form>
+  </dialog>
+  <noscript>请启用 JavaScript 后使用手柄控制台。</noscript>
+  <script src="protocol.js"></script>
+  <script src="controller.js"></script>
+  <!-- desktop-bridge -->
+  <script src="app.js"></script>
+</body>
+</html>

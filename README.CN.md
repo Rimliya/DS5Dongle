@@ -2,6 +2,16 @@
 [English](./README.md)
 > 将 Pico2W 变成 DS5 手柄的无线适配器
 
+## DS5Dongle-GIP 与 Windows 控制台
+
+本分支为 Pico 2 W 增加可选的双模式固件。开机默认进入原生 DualSense 模式，同时按住触摸板两侧的 **Create + Options** 约 2 秒即可切换 Xbox One GIP。标准构建默认关闭 GIP。
+
+- [固件构建与实机验收](docs/GIP-M2.md) 说明 M2 编译参数、Windows 驱动和各版本验证结果。此版本使用内部测试 USB 标识，仅供 Windows 11 PC 测试，不支持 Xbox 主机。
+- [Windows 控制台](desktop/) 提供电量浮窗、连接与断开提醒、手柄设置和震动测试。Windows x64 安装 .NET 10 SDK 和 WebView2 Runtime 后，在仓库根目录运行 `dotnet run --project desktop/DS5Dongle.csproj -c Release`。
+- [离线配置页](web/index.html) 可在下载仓库后用 Edge 或 Chrome 本地打开。Xbox 模式查看电量需要桌面控制台和 R3 固件，实机验证状态为 **UNVERIFIED**。
+
+下方保留上游标准固件的使用说明。
+
 # 功能特点
  - 支持HD震动
 
