@@ -1,13 +1,20 @@
 # DS5Dongle · Pico 2 W 双模式手柄接收器
 
-[English](README.EN.md)　·　[下载控制台](https://github.com/Rimliya/DS5Dongle/releases/tag/gip-m4-r1)　·　[编译 M4 固件](docs/GIP-BUILD.md)　·　[使用指南](docs/GIP-M4.md)
+[English](README.EN.md)　·　[下载 M4 固件](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-GIP-pico2_w-M4.uf2)　·　[下载控制台](https://github.com/Rimliya/DS5Dongle/releases/tag/gip-m4-r1)　·　[编译 M4 固件](docs/GIP-BUILD.md)　·　[使用指南](docs/GIP-M4.md)
 
 用 Raspberry Pi Pico 2 W 把 DualSense 无线连接到 Windows 11 电脑。支持手柄原生功能的游戏可以直接用 DualSense 模式。遇到只认 Xbox 手柄的游戏，同时按住 **Create + Options 约 2 秒**，切到 Xbox One 模式。再按一次组合键即可切回。
 
 **固件、P4 通信协议和 DS5Profiles 命令行工具开源。** Windows 控制台免费闭源，按需安装。手柄输入和板载配置无需控制台常驻。
 
 > [!IMPORTANT]
-> M4 面向 Windows PC 内部测试，不支持 Xbox 主机。GIP 使用非唯一的[共享测试 PID `1209:000E`](https://pid.codes/1209/000E/)，仅限内部测试，禁止用于生产、销售或分发的设备。本次公开固件源码，不提供预编译 UF2。
+> M4 面向 Windows PC 内部测试，不支持 Xbox 主机。GIP 使用非唯一的[共享测试 PID `1209:000E`](https://pid.codes/1209/000E/)，仅限内部测试，禁止用于生产、销售或分发的设备。
+
+## 下载 M4 固件
+
+**[直接刷入的 UF2](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-GIP-pico2_w-M4.uf2)**　·　**[固件完整包 ZIP](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-GIP-M4.zip)**　·　[固件 SHA-256](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-GIP-M4-SHA256SUMS.txt)　·　[许可与来源](docs/GIP-THIRD-PARTY.md)
+
+- **第一次使用**　先备份原有设置。断开 Pico 2 W 电源，按住板上的 **BOOTSEL** 接入 USB，看到 RP2350 磁盘后松开。只把 `DS5Dongle-GIP-pico2_w-M4.uf2` 复制到磁盘，等它自动消失，再按[首次连接说明](docs/GIP-M4.md#刷入与首次确认)配对手柄。
+- **已经刷过 M4**　如果版本和校验值相同，无需重刷。完整包与单独下载的 UF2 相同，另附命令行工具、示例、第三方许可和 MPL 音频源码。直接下载 UF2 时也请保留这些声明。
 
 ## 下载 Windows 控制台 0.4.1
 
@@ -15,9 +22,9 @@
 
 两种版本任选其一。需要 Windows 11 x64、[.NET 10 桌面运行时 x64](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0) 和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。本版未签名，建议下载后使用 PowerShell 的 `Get-FileHash` 与校验清单核对。
 
-- **已在使用 M4**　直接连接，无需重刷。升级前先从托盘退出旧版。安装完成后可勾选打开，便携版完整解压后运行 `DS5Dongle.exe`。
-- **第一次使用 Pico 2 W**　先按[构建指南](docs/GIP-BUILD.md)编译固件，再按[刷入与首次确认](docs/GIP-M4.md#刷入与首次确认)配对手柄。控制台不会替你刷机或安装驱动。
-- **只想用开源工具**　可以[单独编译 DS5Profiles](docs/GIP-M4.md#先离线看配置)。命令行和图形界面共用[配置文件格式](docs/GIP-M4-协议.md)与[示例](examples/)。
+- **安装或升级**　升级前先从托盘退出旧版。安装完成后可勾选打开，便携版完整解压后运行 `DS5Dongle.exe`。
+- **已有接收器**　连接后即可使用。控制台不会刷机或安装驱动。0.4.1 诊断页的编译提示已过时，可以直接使用上面的 UF2。
+- **只想用开源工具**　可以直接使用固件完整包里的 `tools/DS5Profiles.exe`，也可以[单独编译 DS5Profiles](docs/GIP-M4.md#先离线看配置)。命令行和图形界面共用[配置文件格式](docs/GIP-M4-协议.md)与[示例](examples/)。
 
 ![控制台工作台，可查看输入状态、切换模式和调整灯带](docs/images/console-workbench.png)
 

@@ -17,7 +17,7 @@ permissions:
 jobs:
   build:
     name: Build and upload release UF2
-    # Never attach standard images to console or source-only GIP releases.
+    # GIP releases attach the verified Pico 2 W image separately.
     if: ${{ !startsWith(github.event.release.tag_name || inputs.tag, 'console-') && !startsWith(github.event.release.tag_name || inputs.tag, 'gip-') }}
     uses: ./.github/workflows/build-firmware.yml
     with:

@@ -1,11 +1,12 @@
 # DS5Dongle-GIP 来源与许可
 
-## M4 公开源码
+## M4 固件与公开源码
 
 本分支继承 [awalol/DS5Dongle](https://github.com/awalol/DS5Dongle) 的 [MIT 许可](../LICENSE)。新增 GIP、P4 和 DS5Profiles 代码按 MIT 许可发布。Windows 命令行工具的 HID 和 USB 集线器查询来自[公开的 R3 版本](https://github.com/Rimliya/DS5Dongle/tree/gip-m2-r3/desktop)。控制台 0.4.1 是单独分发的应用，其专有部分适用安装包随附的[免费使用许可](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-Console-0.4.1-LICENSES.txt)。旧版本按开源许可授予的权利继续有效。
 
 - [src/audio.cpp](../src/audio.cpp) 在双模式版本中已有修改，该文件及其修改继续按 [MPL 2.0](../licenses/MPL-2.0.txt) 提供。若分发含有该文件的可执行版本，应保留声明并告知接收者如何取得相应版本的该文件源码。
-- 本次仅发布可编译的固件源码。构建时另取下列子模块和 SDK 依赖，各组件保留自身许可。分发二进制前还需核对无线固件、驱动及所用硬件的许可和标识。
+- [M4 完整包](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-GIP-M4.zip) 内含与单独下载相同的 UF2、`NOTICE.md`、`src/audio.cpp` 及 `licenses/` 下的 20 份声明。请随固件保留这些材料。固件构建自[公开标签 gip-m4-r1](https://github.com/Rimliya/DS5Dongle/tree/gip-m4-r1)。各依赖保留自身许可。
+- 官方 Pico 2 W 使用下列 Raspberry Pi 的 BTstack 和 CYW43 条款。无线资源随所列 SDK 驱动原样编入，仅用于板载芯片。另见 [CYW43439 资源说明](https://github.com/embassy-rs/embassy/tree/main/cyw43-firmware)与 [Infineon Permissive Binary License](https://github.com/embassy-rs/embassy/blob/main/cyw43-firmware/LICENSE-permissive-binary-license-1.0.txt)。
 - [1209:000E](https://pid.codes/1209/000E/) 是非唯一的内部测试 PID，不能用于生产、销售、转交或分发的设备。项目未经 Sony、Microsoft 或 Raspberry Pi 背书。商标分别归各自权利人所有。
 
 ## M0 / M1 历史记录

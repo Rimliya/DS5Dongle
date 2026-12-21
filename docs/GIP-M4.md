@@ -10,11 +10,13 @@
 
 **Xbox 增强档**主要用于 Windows 上的 Xbox One 模式。请在 DualSense 原生模式读取设备、应用和保存配置，再切换模式体验扳机反馈、体感瞄准或 Xbox 映射。摇杆校准在两种模式下都有效。游戏联动由电脑上的控制台或命令行工具执行。
 
-公开版提供[固件源码与构建步骤](GIP-BUILD.md)。已刷入 M4 的用户无需重刷。图形界面可选[免费闭源控制台 0.4.1](https://github.com/Rimliya/DS5Dongle/releases/tag/gip-m4-r1)。下面用开源的 DS5Profiles 0.4.0 演示。两者可以交换单档、四档与进程规则 JSON。配置同一台设备时，先退出另一个工具。
+[直接下载 UF2](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-GIP-pico2_w-M4.uf2) · [完整包](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-GIP-M4.zip) · [自行编译](GIP-BUILD.md)。已刷入 M4 的用户无需重刷。图形界面可选[免费闭源控制台 0.4.1](https://github.com/Rimliya/DS5Dongle/releases/tag/gip-m4-r1)。下面用开源的 DS5Profiles 0.4.0 演示。两者可以交换单档、四档与进程规则 JSON。配置同一台设备时，先退出另一个工具。
 
 ## 先离线看配置
 
-在仓库根目录用 PowerShell 运行下面的命令。需要 Windows x64 和 .NET 10 SDK。示例随源码提供，无需连接设备。
+使用完整包时，解压后在含 UF2 的目录打开 PowerShell，设置 `$p = ".\tools\DS5Profiles.exe"`，然后从 `& $p help` 开始执行。需要 .NET 10 x64 运行时，不需要 SDK。
+
+使用源码时，在仓库根目录用 PowerShell 从第一行执行，需要 Windows x64 和 .NET 10 SDK。以下示例无需连接设备。
 
 ```powershell
 dotnet publish tools/DS5Profiles/DS5Profiles.csproj -c Release --self-contained false -o build/cli
@@ -32,7 +34,7 @@ $p = ".\build\cli\DS5Profiles.exe"
 ## 刷入与首次确认
 
 1. 仅用于 Pico 2 W。先保存现有 v5 备份，留好可用的 R3 或 R2 固件。若当前已刷 R4 或更新版，另用 `& $p backup .\before.json` 备份当前四档。
-2. 关闭游戏和设备配置工具。先断电，按住板上 BOOTSEL 再接入 USB，出现 RP2350 存储盘后松手。仅复制自己编译的 `build/m4-work/m4/ds5-bridge.uf2`。等盘符自动消失和设备重新出现。**运行中长按 BOOTSEL 约 1.5 秒会清掉配对**。原有固件也支持运行中连续短按三次进入刷写模式。
+2. 关闭游戏和设备配置工具。先断电，按住板上 BOOTSEL 再接入 USB，出现 RP2350 存储盘后松手。只复制下载的 `DS5Dongle-GIP-pico2_w-M4.uf2` 或自己编译的 `build/m4-work/m4/ds5-bridge.uf2`。等盘符自动消失和设备重新出现。**运行中长按 BOOTSEL 约 1.5 秒会清掉配对**。原有固件也支持运行中连续短按三次进入刷写模式。
 3. 连接手柄，保持原生模式。执行 `& $p status`，确认固件、模式、档号。一次只接一个接收器。测摇杆和扳机全行程、触摸、按键、原生音频与游戏触觉。
 4. 手柄上同时按住 **Create + Options 约 2 秒**，松开两键。USB 会重新枚举，Xbox 会话开始后默认亮绿灯。再按同一组合可返回。主机在切换时可能重新选择音频设备，建议在游戏启动前操作。
 5. Xbox 模式只提供单一 GIP 接口，支持读状态。编辑、校准、备份和保存请切回原生。切换 USB 模式不会重启 Pico。拔电会丢失临时改动，每次上电从原生 USB 模式和已保存的启动档开始。

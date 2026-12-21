@@ -5,7 +5,13 @@
 Connect a DualSense wirelessly to a Windows 11 PC using a Raspberry Pi Pico 2 W. It starts in native DualSense mode. Hold **Create + Options** for about two seconds to switch to Xbox One mode on Windows. Repeat to return. This briefly disconnects USB input and audio. Switch before starting the game.
 
 > [!IMPORTANT]
-> The GIP implementation uses [shared test ID `1209:000E`](https://pid.codes/1209/000E/). This non-unique ID is for in-house testing only. It must not be used on devices that are sold, manufactured or redistributed. M4 is published as source only, without a prebuilt UF2. Xbox consoles are unsupported.
+> The GIP implementation uses [shared test ID `1209:000E`](https://pid.codes/1209/000E/). This non-unique ID is for in-house testing only. It must not be used on devices that are sold, manufactured or redistributed. Xbox consoles are unsupported.
+
+## M4 firmware for Pico 2 W
+
+**[Download UF2](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-GIP-pico2_w-M4.uf2)** · [Full bundle](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-GIP-M4.zip) · [Firmware SHA-256](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-GIP-M4-SHA256SUMS.txt) · [Notices](docs/GIP-THIRD-PARTY.md)
+
+Back up your settings. With the Pico unplugged, hold BOOTSEL and connect it to the PC. Release the button when the RP2350 drive appears. Copy only `DS5Dongle-GIP-pico2_w-M4.uf2` and wait for the drive to disappear. The bundle contains the same image, DS5Profiles, example profiles, notices and MPL audio source. Keep the notices with the firmware. If you already use this M4 image, no reflash is required.
 
 ## Windows console 0.4.1
 

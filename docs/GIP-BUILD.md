@@ -4,7 +4,7 @@
 
 适用于 **Raspberry Pi Pico 2 W**。默认的 CMake 配置仍是上游原生模式。下面的脚本显式开启可切换的 GIP 模式。它只编译和测试，不会访问接收器或自动刷机。
 
-> [共享测试标识 `1209:000E`](https://pid.codes/1209/000E/) 不具有唯一性，仅限内部测试。不能将使用这个标识的设备用于生产、销售或分发。公开版不提供预编译的 GIP UF2。面向其他硬件或分发设备前，须核对 USB 标识和[依赖许可](GIP-THIRD-PARTY.md)。
+> [共享测试标识 `1209:000E`](https://pid.codes/1209/000E/) 不具有唯一性，仅限内部测试。不能将使用这个标识的设备用于生产、销售或分发。如需验证同一版本，可直接下载[预编译 M4](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-GIP-pico2_w-M4.uf2)和[完整包](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-GIP-M4.zip)。面向其他硬件或分发设备前，须核对 USB 标识和[依赖许可](GIP-THIRD-PARTY.md)。
 
 ## 准备环境
 
