@@ -13,9 +13,9 @@ Connect a DualSense wirelessly to a Windows 11 PC using a Raspberry Pi Pico 2 W.
 
 Back up your settings. With the Pico unplugged, hold BOOTSEL and connect it to the PC. Release the button when the RP2350 drive appears. Copy only `DS5Dongle-GIP-pico2_w-M4.uf2` and wait for the drive to disappear. The bundle contains the same image, DS5Profiles, example profiles, notices and MPL audio source. Keep the notices with the firmware. If you already use this M4 image, no reflash is required.
 
-## Windows console 0.4.1
+## Windows console 0.4.2
 
-[Installer](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-Console-0.4.1-win-x64.msi) · [Portable ZIP](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-Console-0.4.1-win-x64-portable.zip) · [SHA-256](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/SHA256SUMS.txt) · [Freeware terms and notices](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-Console-0.4.1-LICENSES.txt)
+[Installer](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-Console-0.4.2-win-x64.msi) · [Portable ZIP](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-Console-0.4.2-win-x64-portable.zip) · [SHA-256](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-Console-0.4.2-SHA256SUMS.txt) · [Freeware terms and notices](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-Console-0.4.2-LICENSES.txt)
 
 The optional, Chinese-language console is free to use and closed source. It requires Windows 11 x64, the [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0) and [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). The binaries are unsigned. Verify the checksum, exit any older copy from the tray, then install the MSI or extract the ZIP and run `DS5Dongle.exe`. It installs no drivers and does not flash firmware. If you already run M4, connect directly.
 
