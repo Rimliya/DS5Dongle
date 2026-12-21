@@ -20,6 +20,7 @@
 #include "usb.h"
 #ifdef DS5_GIP_M2
 #include "gip/mode.h"
+#include "gip/profiles.h"
 #endif
 
 extern bool spk_active;
@@ -57,9 +58,12 @@ uint16_t pico_cmd_get(uint8_t report_id, uint8_t *buffer, uint16_t reqlen) {
         return len;
     }
     if (report_id == 0xf9) {
-        // [-128,0]
         int8_t rssi = 0;
+#ifdef DS5_GIP_M2
+        const bool valid_rssi = bt_signal_sample(&rssi);
+#else
         bt_get_signal_strength(&rssi);
+#endif
         if (reqlen == 0) {
             return 0;
         }
@@ -70,10 +74,18 @@ uint16_t pico_cmd_get(uint8_t report_id, uint8_t *buffer, uint16_t reqlen) {
         //   bit1 = controller speaker actually driven (host opened it AND speaker_select != disable)
         if (reqlen >= 2) {
             uint8_t flags = 0x80;
+#ifdef DS5_GIP_M2
+            // Bit 6 advertises signed relative dB. Bit 5 marks a fresh sample.
+            flags |= valid_rssi ? 0x60 : 0x40;
+#endif
             if (audio_mic_active() && get_config().mic_select != 3) flags |= 0x01;
             if (spk_active && get_config().speaker_select != 3) flags |= 0x02;
             buffer[1] = flags;
+#ifdef DS5_GIP_M2
+            return profiles::report(buffer,reqlen);
+#else
             return 2;
+#endif
         }
 #if ENABLE_VERBOSE
         printf("[HID] 0xf9 RSSI=%d raw=0x%02X\n", rssi, buffer[0]);
@@ -110,6 +122,10 @@ void pico_cmd_set(uint8_t report_id, uint8_t const *buffer, uint16_t bufsize) {
         return;
     }
 #ifdef DS5_GIP_M2
+    if (report_id == 0xf6 && buffer[0] == 'P') {
+        profiles::command(buffer,bufsize);
+        return;
+    }
     if (report_id == 0xf6 && buffer[0] == 0x47) {
         m2::command(buffer, bufsize);
         return;

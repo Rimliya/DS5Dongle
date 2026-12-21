@@ -1,8 +1,0 @@
-<Project>
-  <!-- The SDK also adds its WPF assembly to non-WPF applications. -->
-  <Target Name="ExcludeWebViewWpf" BeforeTargets="ResolveAssemblyReferences">
-    <ItemGroup>
-      <Reference Remove="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
-    </ItemGroup>
-  </Target>
-</Project>

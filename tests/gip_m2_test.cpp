@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "gip_host.h"
 #include "gip/rumble.h"
+#include "gip/radio.h"
 #define main firmware_main
 #include "../src/main.cpp"
 #undef main
@@ -142,13 +143,15 @@ static void power_levels() {
 static void gesture_and_audio() {
     assert(feature(0xf7).size() == 41 && feature(0xfa).size() == 55 && feature(0xfb).size() == 63);
     assert(feature(0xf8).size() == 11);
-    assert(feature(0xf9) == Bytes({203,128}));
+    const auto quiet = feature(0xf9);
+    assert(quiet[0] == 203 && quiet[1] == 0xe0);
     // Open UAC1 isochronous speaker and microphone while gamepad IN is busy.
     setup(1, 11, 1, 1, 0);
     assert(!stalled && spk_active);
     setup(1, 11, 1, 2, 0);
     assert(!stalled && mic);
-    assert(feature(0xf9) == Bytes({203,131}));
+    const auto streaming = feature(0xf9);
+    assert(streaming[0] == 203 && streaming[1] == 0xe3);
     input(0x10);
     advance(2100);
     input(0x10);
@@ -427,7 +430,70 @@ static void wake_handoff() {
     assert(tud_ready() && !link && m2::native());
     std::puts("PASS native suspend guard, STOP/START, BT loss mid-switch and wake keyboard handoff");
 }
-int main() {
+#include "profile_cases.h"
+// Optional test-only pipe used by the .NET integration checks. Every transfer
+// goes through TinyUSB, including the report ID on the control endpoint.
+static int bridge() {
+    std::puts("P4READY");
+    char line[540];
+    while (std::fgets(line,sizeof(line),stdin)) {
+        if (line[0]=='Q') return 0;
+        if (line[0]=='S') {
+            Bytes b;
+            for (int i=0;i<63;++i) {
+                unsigned x;
+                assert(std::sscanf(line+1+2*i,"%2x",&x)==1);
+                b.push_back(uint8_t(x));
+            }
+            command(b);
+            std::puts("OK");
+        } else if (line[0]=='G') {
+            advance(5);
+            input();
+            for (auto v : feature(0xf9)) std::printf("%02X",unsigned(v));
+            std::puts("");
+        } else if (line[0]=='X') {
+            if (m2::native()) {
+                command({'G','I','P','2',1});
+                change();
+                xbox_host();
+                input();
+                send({5,32,1,1,0});
+                get(3,8); get(32,18);
+            }
+            for (auto v : setup(0x80,6,0x3f2,0x409,255)) std::printf("%02X",unsigned(v));
+            std::puts("");
+        } else if (line[0]=='N') {
+            assert(m2::xbox);
+            hold(2000);
+            change();
+            native_host();
+            input();
+            std::puts("OK");
+        } else if (line[0]=='D' || line[0]=='L') {
+            // Carry the two physical flash pages across stage executables.
+            assert(line[1]=='0' || line[1]=='1');
+            auto *page=flash_memory.data()+4096*(1+line[1]-'0');
+            if (line[0]=='D') {
+                for (int i=0;i<256;++i) std::printf("%02X",unsigned(page[i]));
+                std::puts("");
+            } else {
+                assert(std::strlen(line)>=514);
+                for (int i=0;i<256;++i) {
+                    unsigned x;
+                    assert(std::sscanf(line+2+2*i,"%2x",&x)==1);
+                    page[i]=uint8_t(x);
+                }
+                std::puts("OK");
+            }
+        } else if (line[0]=='B') {
+            profiles::init(0x55abcdefu);
+            std::puts("OK");
+        } else return 2;
+    }
+    return 0;
+}
+int main(int argc, char **argv) {
     std::setbuf(stdout, nullptr);
     clock_us = (uint64_t(UINT32_MAX)-500) * 1000;
     settings.config_version = 5;
@@ -442,9 +508,13 @@ int main() {
     const tusb_rhport_init_t dev{.role = TUSB_ROLE_DEVICE, .speed = TUSB_SPEED_FULL};
     assert(tusb_init(0, &dev));
     native_host();
+    if (argc==2 && !std::strcmp(argv[1],"--bridge")) return bridge();
     gesture_and_audio();
     web_and_recovery();
     repetition();
     motors();
+    profile_tests();
+    if constexpr (profiles::stage>=3) shortcut_tests();
+    if constexpr (profiles::stage>=4) effect_tests();
     wake_handoff();
 }

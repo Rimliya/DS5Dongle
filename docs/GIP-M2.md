@@ -1,5 +1,7 @@
 # DS5Dongle-GIP M2 · 控制台 0.2.0 与可选 R3
 
+> 这是 [R3 与控制台 0.2.0](https://github.com/Rimliya/DS5Dongle/tree/gip-m2-r3) 的历史记录。下文中的旧目录和构建命令对应当时的标签。当前版本请看 [M4 指南](GIP-M4.md)。
+
 **先装控制台就能用原来的 R2。** 原生模式能看电量，Xbox 模式能看蓝牙连接、GIP 握手和震动计数。需要 Xbox 模式电量时再手动刷 R3。R3 实机表现、应用和手柄联调以及普通安装和卸载均为 **UNVERIFIED**。本地构建于 2026-12-18，目标为 Raspberry Pi Pico 2 W 和 Windows 11 x64。
 
 ## 文件怎么选

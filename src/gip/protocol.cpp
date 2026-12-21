@@ -55,11 +55,15 @@ int axis(int v) {
 }
 } // namespace
 
+#ifdef DS5_GIP_M2
+void DS5_FAST(encode_state) encode_state(const uint8_t *p, Report &out) {
+#else
 bool decode_ds5(const uint8_t *frame, size_t size, Report &out) {
     if (!frame || size < 3 + 63 || frame[0] != 0xa1 || frame[1] != 0x31 ||
         (frame[2] & 3) != 1) return false;
-    // USBGetStateData body, see src/utils.h. No dependence on bitfield ABI.
     const uint8_t *p = frame + 3;
+#endif
+    // USBGetStateData body, see src/utils.h. No dependence on bitfield ABI.
     constexpr uint8_t dpad[] = {1, 9, 8, 10, 2, 6, 4, 5, 0, 0, 0, 0, 0, 0, 0, 0};
     const uint8_t face = p[7], buttons = p[8];
     out[0] = uint8_t(((face & 0x60) >> 1) | ((face & 0x10) << 2) | (face & 0x80) |
@@ -71,7 +75,9 @@ bool decode_ds5(const uint8_t *frame, size_t size, Report &out) {
         put16(&out[6 + 4*i], uint16_t(axis(p[2*i])));
         put16(&out[8 + 4*i], uint16_t(axis(255 - p[2*i + 1])));
     }
+#ifndef DS5_GIP_M2
     return true;
+#endif
 }
 
 void Session::transition(State state, uint32_t deadline) {

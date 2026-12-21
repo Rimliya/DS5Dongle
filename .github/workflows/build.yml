@@ -10,7 +10,33 @@ permissions:
   contents: write
 
 jobs:
+  gip:
+    name: Check GIP source without publishing firmware
+    if: github.ref == 'refs/heads/codex/xbox-gip'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      TINYUSB_REF: 98741b55959564746998d0453c32d87064629d7c
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Fetch pinned TinyUSB sources for the host fixture
+        run: |
+          usb=".deps/pico-sdk/lib/tinyusb"
+          git init --quiet "$usb"
+          git -C "$usb" fetch --depth 1 https://github.com/hathach/tinyusb.git "$TINYUSB_REF"
+          git -C "$usb" checkout --detach FETCH_HEAD
+          test -f "$usb/src/device/usbd.c"
+      - name: Test input, GIP and the three TinyUSB profiles
+        run: |
+          python3 -B -m unittest discover -s tests -p 'test_*.py' -v
+          DS5_GIP_STAGE=2 python3 -B tests/test_gip_m2.py
+          DS5_GIP_STAGE=3 python3 -B tests/test_gip_m2.py
+
   build:
+    if: github.ref != 'refs/heads/codex/xbox-gip'
     name: Build UF2 artifacts
     uses: ./.github/workflows/build-firmware.yml
     with:

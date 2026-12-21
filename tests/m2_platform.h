@@ -11,6 +11,34 @@
 #include "config.h"
 #include "status_gpio.h"
 #include "utils.h"
+#include "gip/profiles.h"
+
+// Real slot journal, fake hardware. First sector stands in for the program,
+// the last four for v5 settings, BTstack and the SDK's reserved region.
+constexpr uint32_t FLASH_SECTOR_SIZE=4096, FLASH_PAGE_SIZE=256, PICO_OK=0;
+constexpr uint32_t PICO_FLASH_SIZE_BYTES=7*FLASH_SECTOR_SIZE;
+constexpr uint32_t PICO_FLASH_BANK_STORAGE_OFFSET=4*FLASH_SECTOR_SIZE;
+extern "C" { inline uint8_t __flash_binary_end; }
+inline std::array<uint8_t,PICO_FLASH_SIZE_BYTES> flash_memory{};
+#define XIP_BASE reinterpret_cast<uintptr_t>(flash_memory.data())
+inline unsigned erases, program_bytes=FLASH_PAGE_SIZE;
+inline bool allow_write=true, protected_op=false;
+inline int flash_safe_execute(void (*callback)(void *),void *arg,int) {
+    if (!allow_write) return -1;
+    callback(arg);
+    return 0;
+}
+inline unsigned save_and_disable_interrupts() { protected_op=true; return 123; }
+inline void restore_interrupts(unsigned state) { assert(state==123); protected_op=false; }
+inline void flash_range_erase(uint32_t offset,uint32_t n) {
+    assert(protected_op && (offset==4096 || offset==8192) && n==4096);
+    ++erases;
+    std::memset(flash_memory.data()+offset,0xff,n);
+}
+inline void flash_range_program(uint32_t offset,const uint8_t *bytes,uint32_t n) {
+    assert(protected_op && (offset==4096 || offset==8192) && n==256);
+    std::memcpy(flash_memory.data()+offset,bytes,program_bytes);
+}
 
 inline uint64_t clock_us = 1000;
 inline bool link = true, mic, flash_ok = true;
@@ -39,11 +67,12 @@ inline bool update_state(const SetStateData &s) {
     return true;
 }
 inline bool bt_is_connected() { return link; }
-inline void bt_discard_pending_output() { ++flushes; }
+inline bool fifo_full;
+inline void bt_discard_pending_output() { ++flushes; fifo_full=false; }
 inline void bt_get_signal_strength(int8_t *rssi) { *rssi = -53; }
+inline bool bt_signal_sample(int8_t *rssi) { bt_get_signal_strength(rssi); return true; }
 inline bool bt_disconnect() { link = false; return true; }
 inline unsigned motor_packets;
-inline bool fifo_full;
 inline SetStateData motor_output{};
 inline bool bt_write(const uint8_t *p, uint16_t len) {
     if (fifo_full) return false;

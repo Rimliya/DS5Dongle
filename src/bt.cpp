@@ -29,6 +29,7 @@
 #include "button_shortcut.h"
 #ifdef DS5_GIP_M2
 #include "gip/mode.h"
+#include "gip/radio.h"
 #include "gip/rumble.h"
 #endif
 #include "pico/util/queue.h"
@@ -97,7 +98,11 @@ static bt_data_callback_t bt_data_callback = nullptr;
 static constexpr uint8_t gip_features[] = {0x05, 0x20, 0x09, 0x22};
 static uint8_t gip_feature_index = sizeof(gip_features);
 #endif
+#ifdef DS5_GIP_M2
+static m2::RadioSample bt_rssi;
+#else
 static int8_t bt_rssi = 0;
+#endif
 unordered_map<uint8_t, vector<uint8_t> > feature_data;
 // Bumped every time a feature report arrives on the HID control channel.
 // Used as a lightweight "response arrived" signal by get_feature_data_live().
@@ -154,6 +159,16 @@ bool bt_is_connected() {
     return hid_interrupt_cid != 0;
 }
 
+#ifdef DS5_GIP_M2
+bool bt_signal_sample(int8_t *db) {
+    if (acl_handle == HCI_CON_HANDLE_INVALID || !bt_is_connected()) {
+        if (db) *db = 0;
+        return false;
+    }
+    return bt_rssi.read(time_us_64(), db, [] { return gap_read_rssi(acl_handle); });
+}
+void bt_get_signal_strength(int8_t *rssi) { bt_signal_sample(rssi); }
+#else
 void bt_get_signal_strength(int8_t *rssi) {
     // gap_read_rssi() completes asynchronously, so this function can only
     // return the last cached RSSI value. Trigger a refresh afterwards so a
@@ -165,6 +180,8 @@ void bt_get_signal_strength(int8_t *rssi) {
         gap_read_rssi(acl_handle);
     }
 }
+
+#endif
 
 void bt_l2cap_init() {
     l2cap_event_callback_registration.callback = &l2cap_packet_handler;
@@ -612,6 +629,9 @@ static void __not_in_flash_func(hci_packet_handler)(uint8_t packet_type, uint16_
             }
             if (opcode == HCI_OPCODE_HCI_READ_RSSI) {
                 if (status != ERROR_CODE_SUCCESS || packet[1] < 7) {
+#ifdef DS5_GIP_M2
+                    bt_rssi.fail();
+#endif
                     printf("[HCI] RSSI complete failed status=0x%02X param_len=%u\n", status, packet[1]);
                 }
             }
@@ -643,7 +663,7 @@ static void __not_in_flash_func(hci_packet_handler)(uint8_t packet_type, uint16_
                 }
 
                 acl_handle = handle;
-                bt_rssi = 0;
+                bt_rssi = {};
                 bd_addr_copy(current_device_addr, conn_addr);
                 printf("[HCI] ACL connected handle=0x%04X\n", handle);
                 if (new_pair && candidate_requires_sdp) {
@@ -794,7 +814,7 @@ static void __not_in_flash_func(hci_packet_handler)(uint8_t packet_type, uint16_
             new_pair = false;
             candidate_requires_sdp = false;
             acl_handle = HCI_CON_HANDLE_INVALID;
-            bt_rssi = 0;
+            bt_rssi = {};
             hid_control_cid = 0;
             hid_interrupt_cid = 0;
             gpio_on_disconnect();
@@ -815,7 +835,11 @@ static void __not_in_flash_func(hci_packet_handler)(uint8_t packet_type, uint16_
         case GAP_EVENT_RSSI_MEASUREMENT: {
             const hci_con_handle_t handle = gap_event_rssi_measurement_get_con_handle(packet);
             if (handle == acl_handle) {
+#ifdef DS5_GIP_M2
+                bt_rssi.complete(static_cast<int8_t>(gap_event_rssi_measurement_get_rssi(packet)), time_us_64());
+#else
                 bt_rssi = static_cast<int8_t>(gap_event_rssi_measurement_get_rssi(packet));
+#endif
             }
             break;
         }
@@ -1055,13 +1079,22 @@ static void __not_in_flash_func(l2cap_packet_handler)(uint8_t packet_type, uint1
 #endif
             // printf("[L2CAP] L2CAP_EVENT_CAN_SEND_NOW\n");
 
+#ifdef DS5_GIP_M2
+            // The compiler otherwise reserves 676 bytes even on input.
+            // Core 0 only. Classic L2CAP copies into its own ACL buffer before
+            // delivery. Cache the failure routing bit before any re-entry.
+            static send_element send_packet{};
+#else
             send_element send_packet{};
+#endif
             if (queue_try_remove(&send_fifo, &send_packet)) {
+#ifdef DS5_GIP_M2
+                const bool motor=m2::xbox && send_packet.len==79 && send_packet.data[1]==0x31;
+#endif
                 const uint8_t status = l2cap_send(hid_interrupt_cid, send_packet.data, send_packet.len);
                 if (status != 0) {
 #ifdef DS5_GIP_M2
-                    if (m2::xbox && send_packet.len == 79 && send_packet.data[1] == 0x31)
-                        gip::rumble::send_failed();
+                    if (motor) gip::rumble::send_failed();
 #endif
                     printf("[L2CAP] L2CAP Send Error, Status: 0x%02X\n", status);
                 }

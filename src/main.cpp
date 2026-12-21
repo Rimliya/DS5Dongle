@@ -175,16 +175,13 @@ void __not_in_flash_func(on_bt_data)(CHANNEL_TYPE channel, uint8_t *data, uint16
             button_remap_reset();
         }
 #ifdef DS5_GIP_M2
-        // Reuse this report's timestamp. No timer, copy or conversion on
-        // ordinary native frames. The gesture observes physical buttons.
-        if (!m2::native() || m2::tracking || (data[11] & 0x30) == 0x30) {
-            m2::input(data, len, interrupt_in_data, now_us);
-            if (!m2::native()) {
+        // The gesture observes physical buttons, independent of remaps.
+        m2::input(data, len, interrupt_in_data, now_us);
+        if (!m2::native()) {
 #if ENABLE_BATT_LED
-                if (bt_is_connected()) battery_led_note_report();
+            if (bt_is_connected()) battery_led_note_report();
 #endif
-                return;
-            }
+            return;
         }
 #endif
         if (!usb_keyboard_only && !usb_reconfiguring) {

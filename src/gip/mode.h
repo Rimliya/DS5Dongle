@@ -25,6 +25,7 @@ void release_hid();
 void on_disconnect();
 void on_mount();
 void set_active(bool active);
+void refresh_light();
 const LightbarConfig &lightbar();
 uint16_t status(uint8_t *buffer, uint16_t length);
 void command(const uint8_t *buffer, uint16_t length);

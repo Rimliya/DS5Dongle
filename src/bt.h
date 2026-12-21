@@ -30,6 +30,7 @@ void bt_set_scan_active();
 bool bt_write(const uint8_t *data, uint16_t len);
 #ifdef DS5_GIP_M2
 void bt_discard_pending_output();
+bool bt_signal_sample(int8_t *db);
 #endif
 void bt_get_signal_strength(int8_t *rssi);
 std::vector<uint8_t> get_feature_data(uint8_t reportId, uint16_t len);

@@ -4,6 +4,7 @@
 #include "mode.h"
 #include "gip_usb.h"
 #include "rumble.h"
+#include "profiles.h"
 #include "audio.h"
 #include "bt.h"
 #include "btstack_run_loop.h"
@@ -124,6 +125,7 @@ void init() {
     char board[2 * PICO_UNIQUE_BOARD_ID_SIZE_BYTES + 1];
     pico_get_unique_board_id_string(board, sizeof(board));
     gip::init_identity(get_rand_32(), board);
+    profiles::init(get_rand_32());
 }
 
 void on_mount() {
@@ -135,12 +137,21 @@ void on_mount() {
 
 const LightbarConfig &lightbar() {
     static constexpr LightbarConfig xbox_green{0x00, 0xc0, 0x24, 0, 0, 1};
+    if (green && (profiles::options() & profiles::colors)) {
+        const auto &rgb=profiles::current().rgb;
+        static LightbarConfig selected;
+        selected={rgb[0],rgb[1],rgb[2],0,0,1};
+        return selected;
+    }
     return green ? xbox_green : get_config().lightbar;
 }
 
 void set_active(bool active) {
     if (green == active) return;
     green = active;
+    refresh_light();
+}
+void refresh_light() {
     if (!bt_is_connected()) return;
     SetStateData state{};
     apply_lightbar_color(state, lightbar());
@@ -148,6 +159,7 @@ void set_active(bool active) {
 }
 
 void on_disconnect() {
+    profiles::disconnect();
     gip::rumble::disconnected();
     ++link_drops;
     tracking = latched = false;
@@ -172,7 +184,8 @@ uint8_t battery_code() {
 // packet, which is also used for inactivity detection. Short holds and the
 // individual keys remain usable. Both must be up to re-arm after a switch.
 void __not_in_flash_func(input)(const uint8_t *frame, uint16_t size, USBGetStateData &state, uint64_t now_us) {
-    if (!bt_is_connected() || frame[0] != 0xa1 || (frame[2] & 3) != 1) return;
+    if (size < 66 || !bt_is_connected() || frame[0] != 0xa1 || frame[1] != 0x31 || (frame[2] & 3) != 1) return;
+    profiles::frame(now_us,frame+3);
     const uint8_t keys = frame[11] & 0x30;
     if (latched) {
         if (!keys) latched = tracking = false;
@@ -188,9 +201,16 @@ void __not_in_flash_func(input)(const uint8_t *frame, uint16_t size, USBGetState
         }
     }
     if (latched) state.ButtonCreate = state.ButtonOptions = 0;
+    auto *body=reinterpret_cast<uint8_t *>(&state);
+    if constexpr (profiles::stage >= 3) {
+        if (native() || phase==Phase::Xbox)
+            profiles::process(body,now_us,phase==Phase::Xbox);
+    }
     if (phase != Phase::Xbox) return;
     gip::Report report;
-    if (!gip::decode_ds5(frame, size, report)) return;
+    gip::encode_state(body,report);
+    if constexpr (profiles::stage >= 3) profiles::map_keys(report,body);
+    if (green && tud_ready()) gip::rumble::position(frame[7],frame[8],tusb_time_millis_api());
     if (latched) report[0] &= uint8_t(~0x0c);
     gip::submit(report);
 }
@@ -213,6 +233,7 @@ void step() {
     switch (phase) {
     case Phase::Requested:
         phase = Phase::Draining;
+        profiles::reset_input();
         report_dirty = false;
         button_remap_reset();
         button_shortcut_reset();

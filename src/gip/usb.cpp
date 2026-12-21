@@ -6,6 +6,7 @@
 #ifdef DS5_GIP_M2
 #include "mode.h"
 #include "rumble.h"
+#include "profiles.h"
 #endif
 #include <cstring>
 
@@ -161,7 +162,7 @@ void init_identity(uint32_t random_id, const char *board_hex) {
     for (unsigned i = 0; i < 8; ++i) serial[31-i] = "0123456789ABCDEF"[(device_id >> (4*i)) & 15];
 }
 
-void submit(const Report &report, bool connected) {
+void DS5_FAST(submit) submit(const Report &report, bool connected) {
     pad_present = connected;
     if (connected) ++pad_reports;
     if (latest == report) return;
@@ -249,6 +250,7 @@ const uint16_t *tud_descriptor_string_cb(uint8_t index, uint16_t) {
     if (index == 0xf0) return diagnostic_string('G', '2', snapshot());
 #ifdef DS5_GIP_M2
     if (index == 0xf1) return diagnostic_string('R', '1', rumble::diagnostics());
+    if (index == 0xf2) return diagnostic_string('P', '4', profiles::diagnostics());
 #endif
     if (index > 3) return nullptr;
     static const char *const strings[] = {nullptr, "DS5Dongle-GIP", product, serial};

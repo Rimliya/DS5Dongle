@@ -1,0 +1,10 @@
+{
+  "Format": "DS5-Pico2W-Games/1",
+  "Games": [
+    {
+      "Process": "YourGame.exe",
+      "Slot": 2,
+      "Xbox": false
+    }
+  ]
+}

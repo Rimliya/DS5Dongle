@@ -163,8 +163,18 @@ add_executable(ds5-bridge
         src/button_utils.h
 )
 if (DS5_GIP_M2)
-    target_sources(ds5-bridge PRIVATE src/gip/mode.cpp src/gip/rumble.cpp)
-    target_compile_definitions(ds5-bridge PRIVATE DS5_GIP_M2=1)
+    set(DS5_GIP_STAGE "4" CACHE STRING "Feature level: 2 = M2 R4, 3 = M3, 4 = M4")
+    if (NOT DS5_GIP_STAGE MATCHES "^[234]$")
+        message(FATAL_ERROR "DS5_GIP_STAGE must be 2, 3 or 4")
+    endif()
+    target_sources(ds5-bridge PRIVATE src/gip/mode.cpp src/gip/rumble.cpp
+        src/gip/profiles.cpp src/gip/profile_flash.cpp src/gip/input.cpp)
+    target_compile_definitions(ds5-bridge PRIVATE DS5_GIP_M2=1 DS5_GIP_STAGE=${DS5_GIP_STAGE})
+    # Scratch Y is dedicated to core 0. Leave the audio worker's stack alone.
+    target_compile_definitions(ds5-bridge PRIVATE PICO_STACK_SIZE=0x1000 PICO_CORE1_STACK_SIZE=0x800)
+    if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        target_compile_options(ds5-bridge PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fstack-usage>)
+    endif()
 endif()
 endif()
 
@@ -193,6 +203,11 @@ target_include_directories(wdl_resampler PUBLIC
 # Opus
 #set(OPUS_FIXED_POINT ON)
 add_subdirectory(lib/opus)
+if (DS5_GIP_M2 AND CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_C_COMPILER_VERSION VERSION_GREATER_EQUAL 8)
+    # Opus assertion strings otherwise embed the full checkout path in SRAM
+    # and in the UF2. Keep relative filenames for fault diagnostics.
+    target_compile_options(opus PRIVATE "-ffile-prefix-map=${CMAKE_SOURCE_DIR}=.")
+endif()
 
 # Phase A.3: Move libopus to RAM via .time_critical sections.
 # libopus is built by add_subdirectory(lib/opus); the target `opus` is defined in

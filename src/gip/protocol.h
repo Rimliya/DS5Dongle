@@ -5,6 +5,14 @@
 #include <cstddef>
 #include <cstdint>
 
+// Match the bridge's SRAM hot path, without coupling host tests to Pico SDK.
+#if defined(DS5_GIP_M2) && defined(PICO_ON_DEVICE) && PICO_ON_DEVICE
+#include "pico/platform/sections.h"
+#define DS5_FAST(name) __in_ram("gip_" #name)
+#else
+#define DS5_FAST(name)
+#endif
+
 namespace gip {
 
 // https://pid.codes/1209/000E/ is shared, not unique. Private bench testing
@@ -16,8 +24,13 @@ inline constexpr uint8_t interval_ms = 4;
 using Report = std::array<uint8_t, 14>;
 using Packet = std::array<uint8_t, 64>;
 
-// Decode one complete L2CAP HID interrupt frame. Ignore mic/short/other reports.
+#ifdef DS5_GIP_M2
+// M2 validates the raw frame before processing the host-facing state.
+void encode_state(const uint8_t *body, Report &out);
+#else
+// M1 decodes one complete L2CAP frame, ignoring mic/short/other reports.
 bool decode_ds5(const uint8_t *frame, size_t size, Report &out);
+#endif
 
 // Single USB client. Caller owns the IN buffer until TinyUSB completes the
 // transfer. A newer OUT request can supersede a transfer during that interval.

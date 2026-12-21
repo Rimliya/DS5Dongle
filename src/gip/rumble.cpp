@@ -3,6 +3,8 @@
 // The four channels can be replaced independently, with one shared deadline.
 #include "rumble.h"
 #include "mode.h"
+#include "profiles.h"
+#include "effects.h"
 #include "bt.h"
 #include "btstack_run_loop.h"
 #include "config.h"
@@ -48,11 +50,64 @@ struct Channel {
 
 Channel channels[4];
 Levels sent{};
+using Styles = std::array<profiles::Kind,2>;
+Styles sent_styles{};
+profiles::Actuator actuator[2];
 btstack_timer_source_t timer{};
 bool armed, enhanced, refresh;
 uint16_t fw, commands, writes;
 uint8_t failures, retries;
 std::array<uint8_t, 8> last{}; // last nonzero effect, retained after stop
+// A full four-channel packet with zero LT/RT often comes from XInput.
+// A real impulse (including a delayed one) or a trigger-only stop takes
+// ownership. Never fill the gaps in a game's own trigger envelope.
+uint8_t owned, derived, last_derived;
+uint8_t positions[2];
+bool pressed[2];
+uint32_t last_input;
+bool have_input;
+constexpr uint32_t stale_ms = 160;
+
+uint8_t scale(uint8_t level, uint8_t gain) {
+    return uint8_t((unsigned(level) * gain + 50u) / 100u);
+}
+void compensate(Levels &target, Styles &styles, uint32_t now, uint32_t &next) {
+    derived = 0;
+    for (unsigned side=0; side<2; ++side) {
+        const auto &v = profiles::current().vibration[side];
+        target[side] = scale(target[side],v.direct);
+        if (owned & (1u << side)) continue;
+        if constexpr (profiles::stage>=4) {
+            const auto &e=profiles::current().effect[side];
+            if (e.kind!=profiles::Kind::Off) {
+                auto &a=actuator[side];
+                if (!have_input || now-last_input>=stale_ms) a.stop();
+                const bool fire=e.kind!=profiles::Kind::Recoil ||
+                    a.burst(std::max(target[2],target[3]),now,next);
+                if (a.gate && fire) {
+                    styles[side]=e.kind;
+                    target[side]=uint8_t(unsigned(e.force)*100/8);
+                    next=std::min(next,stale_ms-(now-last_input));
+                }
+                continue; // A custom program and derived rumble never fight.
+            }
+        }
+        if (v.source == profiles::Source::Off ||
+            (v.source == profiles::Source::Auto && owned)) continue;
+        // Even ungated synthetic effects require live input. A stalled
+        // link must not turn a game loop into a sustained trigger buzz.
+        if (!have_input || (v.press && !pressed[side]) || now-last_input>=stale_ms) continue;
+        uint8_t source = std::max(target[2],target[3]);
+        if (v.source == profiles::Source::Heavy) source = target[2];
+        if (v.source == profiles::Source::Light) source = target[3];
+        target[side] = scale(source,v.gain);
+        if (target[side]) {
+            derived |= uint8_t(1u << side);
+            next = std::min(next,stale_ms-(now-last_input));
+        }
+    }
+    if (derived) last_derived = derived;
+}
 
 void disarm() {
     if (armed) btstack_run_loop_remove_timer(&timer);
@@ -61,7 +116,7 @@ void disarm() {
 
 // DualSense has adaptive triggers, not Xbox impulse motors. Use vibration
 // only, all ten travel zones, 1..8 amplitude steps. Never apply a hard stop.
-void impulse(uint8_t (&out)[11], uint8_t percent) {
+void impulse(uint8_t (&out)[11], uint8_t percent, unsigned side) {
     if (!percent) {
         out[0] = 0x05;
         return;
@@ -72,7 +127,7 @@ void impulse(uint8_t (&out)[11], uint8_t percent) {
     const uint32_t code = (percent * 8u - 1u) / 100u;
     const uint32_t zones = code * 0x09249249u;
     for (unsigned i = 0; i != 4; ++i) out[3 + i] = uint8_t(zones >> (8 * i));
-    out[9] = 30; // Hz, fixed local approximation, GIP supplies strength only
+    out[9] = profiles::current().vibration[side].hz;
 }
 
 void motors(SetStateData &state, const Levels &levels) {
@@ -87,16 +142,22 @@ void motors(SetStateData &state, const Levels &levels) {
     state.RumbleEmulationRight = amplitude(levels[3]);
 }
 
-bool write(const Levels &target, bool force) {
+bool write(const Levels &target, bool force, const Styles &styles={}) {
     SetStateData state{};
     motors(state, target);
-    if (force || sent[0] != target[0]) {
-        state.AllowLeftTriggerFFB = 1;
-        impulse(state.LeftTriggerFFB, target[0]);
-    }
-    if (force || sent[1] != target[1]) {
-        state.AllowRightTriggerFFB = 1;
-        impulse(state.RightTriggerFFB, target[1]);
+    for (unsigned i=0;i<2;++i) {
+        if (!force && sent[i]==target[i] && sent_styles[i]==styles[i]) continue;
+        if (i==0) state.AllowLeftTriggerFFB=1;
+        else state.AllowRightTriggerFFB=1;
+        auto &out=i==0 ? state.LeftTriggerFFB : state.RightTriggerFFB;
+        if constexpr (profiles::stage>=4) {
+            if (styles[i]!=profiles::Kind::Off) {
+                const auto &p=profiles::current();
+                profiles::program_effect(out,p.effect[i],p.vibration[i].hz);
+                continue;
+            }
+        }
+        impulse(out,target[i],i);
     }
     if ((target[0] || target[1]) && get_config().trigger_reduce) {
         state.AllowMotorPowerLevel = 1;
@@ -111,6 +172,7 @@ bool write(const Levels &target, bool force) {
     reportSeqCounter = (reportSeqCounter + 1) & 15;
     ++writes;
     sent = target;
+    sent_styles = styles;
     return true;
 }
 
@@ -132,28 +194,42 @@ void service(uint32_t now) {
     Levels target{};
     uint32_t next = idle;
     for (unsigned i = 0; i < target.size(); ++i) target[i] = channels[i].sample(now, next);
-    if (refresh || target != sent) {
+    Styles styles{};
+    compensate(target,styles,now,next);
+    if (refresh || target != sent || styles != sent_styles) {
         if (!bt_is_connected()) {
             disconnected();
             return;
         }
         const bool force = refresh;
         refresh = false;
-        if (!write(target, force)) {
+        if (!write(target, force, styles)) {
             ++failures;
             refresh = force;
             // Retry only the latest unexpired state. A full queue must
             // not leave a motor running indefinitely after a stop.
-            if (++retries <= 8) next = std::min<uint32_t>(next, 4);
-            else if (target == Levels{}) {
-                bt_discard_pending_output();
-                refresh = false;
-                if (!write(target, true)) ++failures;
+            if (retries < 8) {
+                ++retries;
+                next = std::min<uint32_t>(next, 4);
+            } else {
+                // A release can be one channel of an otherwise long effect.
+                // Drop stale packets, then resend the full current state.
+                bool release = force || target == Levels{};
+                for (unsigned i=0;i<sent.size();++i)
+                    if (sent[i] && !target[i]) release = true;
+                if (release) {
+                    bt_discard_pending_output();
+                    refresh = false;
+                    if (!write(target, true, styles)) {
+                        ++failures;
+                        refresh = true;
+                    } else if (!refresh) retries = 0;
+                }
             }
         } else if (!refresh) {
             retries = 0;
         }
-    }
+    } else retries = 0;
     // l2cap_request_can_send_now_event may call send_failed inline.
     if (!armed) schedule(next);
 }
@@ -162,7 +238,10 @@ void service(uint32_t now) {
 void send_failed() {
     ++failures;
     refresh = true;
-    if (++retries <= 8) schedule(4);
+    if (retries < 12) {
+        ++retries;
+        schedule(retries<=8 ? 4 : 40);
+    }
 }
 
 void controller(uint16_t firmware, bool edge) {
@@ -173,6 +252,36 @@ void controller(uint16_t firmware, bool edge) {
 void reset_counters() {
     commands = writes = failures = 0;
     last = {};
+    owned = derived = last_derived = 0;
+    actuator[0]=actuator[1]={};
+    have_input = false;
+    pressed[0] = pressed[1] = false;
+}
+
+void DS5_FAST(position) position(uint8_t left, uint8_t right, uint32_t now) {
+    const auto &v = profiles::current().vibration;
+    const auto &fx=profiles::current().effect;
+    const bool custom=profiles::stage>=4 &&
+        (fx[0].kind!=profiles::Kind::Off || fx[1].kind!=profiles::Kind::Off);
+    if (!custom && v[0].source == profiles::Source::Off && v[1].source == profiles::Source::Off) return;
+    bool changed = !have_input || now-last_input >= stale_ms;
+    last_input = now;
+    have_input = true;
+    positions[0] = left;
+    positions[1] = right;
+    for (unsigned i=0; i<2; ++i) {
+        if (custom && actuator[i].sample(fx[i],positions[i],positions[1-i])) changed=true;
+        const int threshold = (v[i].press * 255 + 99) / 100;
+        const bool down = positions[i] >= (pressed[i] ? std::max(1,threshold-4) : threshold);
+        if (v[i].press && pressed[i] != down) changed = true;
+        pressed[i] = down;
+    }
+    if (changed && (custom || channels[2].level || channels[3].level)) service(now);
+}
+
+void feedback(uint8_t *p) {
+    p[0] = uint8_t(owned | (uint8_t(sent_styles[0])<<2) | (uint8_t(sent_styles[1])<<5));
+    p[1] = uint8_t(last_derived | (derived<<2));
 }
 
 void command(const uint8_t *p, uint32_t now) {
@@ -184,18 +293,23 @@ void command(const uint8_t *p, uint32_t now) {
     }
     for (unsigned i = 0; i != 4; ++i) {
         if (!(p[1] & (8u >> i))) continue;
+        if (i < 2 && (p[2+i] || !(p[1] & 3))) owned |= uint8_t(1u << i);
         if (p[2 + i]) std::memcpy(last.data(), p + 1, last.size());
         channels[i].set(now, p[2 + i], p[6], p[7], p[8]);
     }
-    retries = 0;
+    // Repeated host updates must not postpone a pending release.
     service(now);
 }
 
 void cancel() {
     disarm();
+    for (auto &a : actuator) a.stop();
+    owned = derived = 0;
+    have_input = false;
+    pressed[0] = pressed[1] = false;
     for (auto &channel : channels) channel = {};
-    retries = 0;
     if (refresh || sent != Levels{}) service(tusb_time_millis_api());
+    else retries = 0;
 }
 
 void end_visit() {
@@ -209,13 +323,19 @@ void end_visit() {
     disarm();
     refresh = false;
     sent = {};
+    sent_styles = {};
     retries = 0;
 }
 
 void disconnected() {
     disarm();
+    actuator[0]=actuator[1]={};
+    owned = derived = 0;
+    have_input = false;
+    pressed[0] = pressed[1] = false;
     for (auto &channel : channels) channel = {};
     sent = {};
+    sent_styles = {};
     refresh = false;
     retries = 0;
     controller(0, false);

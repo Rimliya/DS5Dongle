@@ -156,7 +156,11 @@ static void connected_suspend(bool enable_wake) {
     connect_controller();
     suspended = true;
     tud_suspend_cb(true);
-    tick(2999999);
+    // A short hub suspend must survive the former 3 s cutoff. Match the
+    // firmware's 7 s debounce, with explicit checks on both sides.
+    tick(3000000);
+    CHECK(bt_connected);
+    tick(3999999);
     CHECK(bt_connected);
     tick(1);
     CHECK(!bt_connected);
