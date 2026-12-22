@@ -10,7 +10,7 @@
 
 **Xbox 增强档**主要用于 Windows 上的 Xbox One 模式。请在 DualSense 原生模式读取设备、应用和保存配置，再切换模式体验扳机反馈、体感瞄准或 Xbox 映射。摇杆校准在两种模式下都有效。游戏联动由电脑上的控制台或命令行工具执行。
 
-[直接下载 UF2](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-GIP-pico2_w-M4.uf2) · [完整包](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-GIP-M4.zip) · [自行编译](GIP-BUILD.md)。已刷入 M4 的用户无需重刷。图形界面可选[免费闭源控制台 0.4.2](https://github.com/Rimliya/DS5Dongle/releases/tag/gip-m4-r1)。下面用开源的 DS5Profiles 0.4.0 演示。两者可以交换单档、四档与进程规则 JSON。配置同一台设备时，先退出另一个工具。
+[直接下载 UF2](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-GIP-pico2_w-M4.uf2) · [完整包](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-GIP-M4.zip) · [自行编译](GIP-BUILD.md)。已刷入 M4 的用户无需重刷。图形界面可选[免费闭源控制台 0.4.3](https://github.com/Rimliya/DS5Dongle/releases/tag/gip-m4-r1)。下面用开源的 DS5Profiles 0.4.0 演示。两者可以交换单档、四档与进程规则 JSON。配置同一台设备时，先退出另一个工具。
 
 ## 先离线看配置
 

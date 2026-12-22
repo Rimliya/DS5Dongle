@@ -16,13 +16,13 @@
 - **第一次使用**　先备份原有设置。断开 Pico 2 W 电源，按住板上的 **BOOTSEL** 接入 USB，看到 RP2350 磁盘后松开。只把 `DS5Dongle-GIP-pico2_w-M4.uf2` 复制到磁盘，等它自动消失，再按[首次连接说明](docs/GIP-M4.md#刷入与首次确认)配对手柄。
 - **已经刷过 M4**　如果版本和校验值相同，无需重刷。完整包与单独下载的 UF2 相同，另附命令行工具、示例、第三方许可和 MPL 音频源码。直接下载 UF2 时也请保留这些声明。
 
-## 下载 Windows 控制台 0.4.2
+## 下载 Windows 控制台 0.4.3
 
-**[安装版 MSI](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-Console-0.4.2-win-x64.msi)**　·　**[便携版 ZIP](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-Console-0.4.2-win-x64-portable.zip)**　·　[SHA-256 校验值](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-Console-0.4.2-SHA256SUMS.txt)　·　[免费使用许可及第三方声明](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-Console-0.4.2-LICENSES.txt)
+**[安装版 MSI](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-Console-0.4.3-win-x64.msi)**　·　**[便携版 ZIP](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-Console-0.4.3-win-x64-portable.zip)**　·　[SHA-256 校验值](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-Console-0.4.3-SHA256SUMS.txt)　·　[免费使用许可及第三方声明](https://github.com/Rimliya/DS5Dongle/releases/download/gip-m4-r1/DS5Dongle-Console-0.4.3-LICENSES.txt)
 
 两种版本任选其一。需要 Windows 11 x64、[.NET 10 桌面运行时 x64](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0) 和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。本版未签名，建议下载后使用 PowerShell 的 `Get-FileHash` 与校验清单核对。
 
-- **安装或升级**　升级前先从托盘退出旧版。安装完成后可勾选打开，便携版完整解压后运行 `DS5Dongle.exe`。
+- **安装或升级**　先从托盘退出旧版，直接运行新版 MSI。升级会保留当前的开机自启动设置和已有的快捷方式。若旧版升级时已丢失自启动，请在托盘菜单中重新勾选。便携版请完整解压后运行 `DS5Dongle.exe`。
 - **固件下载**　从「诊断 → 连接与使用指南」也能打开 M4 发布页。已刷入本版 M4 的接收器可直接连接。控制台不会刷机或安装驱动。
 - **只想用开源工具**　可以直接使用固件完整包里的 `tools/DS5Profiles.exe`，也可以[单独编译 DS5Profiles](docs/GIP-M4.md#先离线看配置)。命令行和图形界面共用[配置文件格式](docs/GIP-M4-协议.md)与[示例](examples/)。
 
